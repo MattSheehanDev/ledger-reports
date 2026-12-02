@@ -123,8 +123,8 @@ def test_november_cash_flow_savings_and_drawdown(report):
 def test_net_worth_matches_ledger_exchange(report):
     # Dollar totals from `ledger bal -X $` and `ledger bal -B` on this fixture,
     # ignoring the unpriced 2 ZZZZ.
-    assert money(report.net_worth.market_total) == Decimal("66171.33")
-    assert money(report.net_worth.cost_total) == Decimal("59483.33")
+    assert money(report.net_worth.market_total) == Decimal("66176.33")
+    assert money(report.net_worth.cost_total) == Decimal("59488.33")
     assert report.net_worth.market_total > report.net_worth.cost_total
     assert report.net_worth.unpriced == ["ZZZZ"]
     assert any("ANCFX" in warning for warning in report.warnings)

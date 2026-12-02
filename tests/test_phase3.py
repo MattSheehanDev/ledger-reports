@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 from ledger_reports.money import money
+from ledger_reports.reports import account_has_segment, build_report
 
 CENT = Decimal("0.01")
 
@@ -131,8 +132,12 @@ def test_reconciliation_and_tax_summary(report):
     assert recon.adjustment[0].amount == Decimal("-1.23")
     assert recon.unknown[0].account == "Expenses:Unknown:Misc"
     assert recon.unknown[0].amount == Decimal("12.00")
-    assert recon.payables[0].amount == Decimal("-60.00")
-    assert recon.receivables[0].amount == Decimal("40.00")
+    payables = {row.account: row.amount for row in recon.payables}
+    receivables = {row.account: row.amount for row in recon.receivables}
+    assert payables["Liabilities:Payables:City Services"] == Decimal("-60.00")
+    assert payables["Liabilities:Accounts Payable:Example Power"] == Decimal("-75.00")
+    assert receivables["Assets:Receivables:Roommate"] == Decimal("40.00")
+    assert receivables["Assets:Accounts Receivable:Example Client"] == Decimal("80.00")
 
     tax = report.tax
     assert tax.wages == Decimal("57200.00")
@@ -144,3 +149,29 @@ def test_reconciliation_and_tax_summary(report):
     assert tax.federal == Decimal("7150.00")
     assert tax.state == Decimal("2090.00")
     assert tax.city == Decimal("495.00")
+
+
+def test_payable_and_receivable_segments():
+    payables = ("Payable", "Payables", "Accounts Payable")
+    receivables = ("Receivable", "Receivables", "Accounts Receivable")
+    assert account_has_segment("Liabilities:Accounts Payable:Example Power", payables)
+    assert account_has_segment("Liabilities:Payables:City Services", payables)
+    assert account_has_segment("Liabilities:Payable:Rent", payables)
+    assert account_has_segment("assets:accounts receivable:example client", receivables)
+    assert account_has_segment("Assets:Receivables:Roommate", receivables)
+    assert account_has_segment("Assets:Receivable:Invoice", receivables)
+    assert not account_has_segment("Expenses:Housing:Rent", payables)
+    assert not account_has_segment("Revenues:Payroll", payables)
+    assert not account_has_segment("Liabilities:Accounts Payables:Nope", payables)
+
+
+def test_reconciliation_names_come_from_config(journal, config):
+    previous = (config.payable_accounts, config.receivable_accounts)
+    config.payable_accounts = ("Vendor Bills",)
+    config.receivable_accounts = ("Client Credits",)
+    try:
+        altered = build_report(journal, config, 2026, 11)
+    finally:
+        config.payable_accounts, config.receivable_accounts = previous
+    assert altered.reconciliation.payables == []
+    assert altered.reconciliation.receivables == []

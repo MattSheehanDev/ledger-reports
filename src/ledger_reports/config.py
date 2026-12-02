@@ -33,6 +33,13 @@ class LoanSpec:
     maturity: date
 
 
+# Account-name segments the reconciliation report treats as open payables
+# or receivables. Matching is case-insensitive and uses a whole segment
+# (the text between colons), so "Accounts Payable" matches and "Payroll" does not.
+DEFAULT_PAYABLE_ACCOUNTS: tuple[str, ...] = ("Payable", "Payables", "Accounts Payable")
+DEFAULT_RECEIVABLE_ACCOUNTS: tuple[str, ...] = ("Receivable", "Receivables", "Accounts Receivable")
+
+
 @dataclass
 class Config:
     path: Path
@@ -43,6 +50,8 @@ class Config:
     stale_price_days: int = 45
     limits: dict[int, Limits] = field(default_factory=dict)
     loans: list[LoanSpec] = field(default_factory=list)
+    payable_accounts: tuple[str, ...] = DEFAULT_PAYABLE_ACCOUNTS
+    receivable_accounts: tuple[str, ...] = DEFAULT_RECEIVABLE_ACCOUNTS
 
     def limits_for(self, year: int) -> Limits | None:
         return self.limits.get(year)
@@ -126,6 +135,16 @@ def load_config(path: Path) -> Config:
         except KeyError as exc:
             raise ConfigError(f"{path}: loans[{index}] is missing {exc.args[0]}.") from exc
 
+    reconciliation = data.get("reconciliation") or {}
+    if reconciliation and not isinstance(reconciliation, dict):
+        raise ConfigError(f"{path}: reconciliation must be a table.")
+    payable_accounts = _account_name_list(
+        reconciliation, "payable_accounts", DEFAULT_PAYABLE_ACCOUNTS, path
+    )
+    receivable_accounts = _account_name_list(
+        reconciliation, "receivable_accounts", DEFAULT_RECEIVABLE_ACCOUNTS, path
+    )
+
     return Config(
         path=path,
         journal=journal,
@@ -135,4 +154,15 @@ def load_config(path: Path) -> Config:
         stale_price_days=stale,
         limits=limits,
         loans=loans,
+        payable_accounts=payable_accounts,
+        receivable_accounts=receivable_accounts,
     )
+
+
+def _account_name_list(table: dict, key: str, default: tuple[str, ...], path: Path) -> tuple[str, ...]:
+    if key not in table:
+        return default
+    raw = table[key]
+    if not isinstance(raw, list) or not all(isinstance(item, str) and item.strip() for item in raw):
+        raise ConfigError(f"{path}: reconciliation.{key} must be a list of account-name segments.")
+    return tuple(item.strip() for item in raw)
