@@ -78,6 +78,17 @@ Text files for a month land in `output/FY<year>/<Month>/`. The dashboard is `out
 - Credit-card reward balances for the Discover, Huntington, and Citi cashback accounts
 - Portfolio register for the month
 - Price warnings when a held commodity has no price, or the latest price is older than `stale_price_days`
+- Contributions versus the IRS limits for the tax year. 401(k) employee postings are tagged `TYPE: TRADITIONAL` or `TYPE: ROTH`, and the match is `TYPE: MATCH`. IRA totals come from every virtual `Contributions:{year}:` account whose name contains `IRA`, so Roth and Traditional are both included. HSA postings are tagged `TYPE: INDIVIDUAL` or `TYPE: COMPANY`.
+- Investment performance: shares, lot cost, market value, unrealized gain, and allocation by account and by commodity. A stale or missing price is marked on the row.
+- Net worth at market, month by month, from the first posting through the report month
+- Trailing 12-month cash flow and savings rate
+- Loan payoff. Each `[[loans]]` entry supplies the liability account, the interest account, the annual rate, and the maturity. The report shows the remaining balance, interest paid, the payment that finishes on the maturity date, and the payoff if the latest payment keeps up.
+- Trailing 12-month spending by top-level expense category
+- Subscriptions and other recurring charges, detected from a payee and amount that repeat
+- Reconciliation: uncleared and pending postings, balances in `Equity:Adjustment`, unknown or uncategorized accounts, leftover payables and receivables, and commodities with no recent price
+- Tax-year income: wages, dividends, capital gains, employer retirement and HSA amounts, and federal, state, and city withholding
+
+Budget versus actual is not reported. The journal has no budgets.
 
 ## Tests
 

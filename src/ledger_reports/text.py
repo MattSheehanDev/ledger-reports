@@ -35,6 +35,15 @@ def render_reports(report: Report) -> dict[str, str]:
         "cc-rewards-snapshot.txt": _rewards_text(report),
         "portfolio-monthly-register.txt": _portfolio_text(report),
         "warnings.txt": _warnings_text(report),
+        "contributions.txt": _contributions_text(report),
+        "performance.txt": _performance_text(report),
+        "net-worth-series.txt": _series_text(report),
+        "cash-flow-trend.txt": _trend_text(report),
+        "loans.txt": _loans_text(report),
+        "spending-ttm.txt": _spending_text(report),
+        "subscriptions.txt": _subscriptions_text(report),
+        "reconciliation.txt": _reconciliation_text(report),
+        "tax-summary.txt": _tax_text(report),
     }
     return files
 
@@ -211,4 +220,183 @@ def _warnings_text(report: Report) -> str:
         lines.append("No stale or missing prices for held commodities.")
     else:
         lines.extend(f"- {warning}" for warning in report.warnings)
+    return "\n".join(lines) + "\n"
+
+
+def _contributions_text(report: Report) -> str:
+    lines = [
+        _header(f"Contributions vs IRS limits, {report.contributions.year}", report.period.label),
+        f"{'Item':<36}{'Amount':>14}{'Limit':>14}{'Remaining':>14}{'Of limit':>12}",
+        "-" * 90,
+    ]
+    for line in report.contributions.lines:
+        lines.append(
+            f"{line.name:<36}{fmt_money(line.amount):>14}{fmt_money(line.limit):>14}"
+            f"{fmt_money(line.remaining):>14}{fmt_pct(line.percent_of_limit):>12}"
+        )
+    lines.append("")
+    lines.append("401(k) employee is TYPE TRADITIONAL or ROTH. Match is TYPE MATCH.")
+    lines.append("IRA totals virtual Contributions:{year}: accounts whose name contains IRA.")
+    lines.append("HSA individual is TYPE INDIVIDUAL. HSA company is TYPE COMPANY.")
+    return "\n".join(lines) + "\n"
+
+
+def _performance_text(report: Report) -> str:
+    lines = [
+        _header("Investment performance", report.period.label, "Cost is lot cost. Market uses the price database."),
+        f"{'Account':<42}{'Symbol':<8}{'Shares':>10}{'Cost':>14}{'Market':>14}{'Gain':>14}{'Alloc':>8}",
+        "-" * 112,
+    ]
+    for row in report.performance.positions:
+        lines.append(
+            f"{row.account:<42}{row.commodity:<8}{fmt_shares(row.shares):>10}{fmt_money(row.cost):>14}"
+            f"{fmt_money(row.market):>14}{fmt_money(row.gain):>14}{fmt_pct(row.allocation):>8}"
+            + ("  stale" if row.stale else "")
+        )
+    lines.append("-" * 112)
+    lines.append(
+        f"{'Total':<42}{'':<8}{'':>10}{fmt_money(report.performance.cost_total):>14}"
+        f"{fmt_money(report.performance.market_total):>14}"
+        f"{fmt_money(report.performance.market_total - report.performance.cost_total):>14}"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _series_text(report: Report) -> str:
+    lines = [
+        _header("Net worth by month, at market", report.period.label),
+        f"{'Month end':<14}{'Assets':>16}{'Liabilities':>16}{'Net worth':>16}",
+        "-" * 62,
+    ]
+    for point in report.net_worth_series:
+        lines.append(
+            f"{point.end.isoformat():<14}{fmt_money(point.assets):>16}"
+            f"{fmt_money(point.liabilities):>16}{fmt_money(point.net):>16}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _trend_text(report: Report) -> str:
+    lines = [
+        _header("Cash flow and savings rate, trailing 12 months", report.period.label),
+        f"{'Month':<18}{'Income':>14}{'Taxes':>14}{'Spending':>14}{'Saved':>14}{'Rate':>10}",
+        "-" * 84,
+    ]
+    for point in report.trend:
+        lines.append(
+            f"{point.label:<18}{fmt_money(point.income):>14}{fmt_money(point.taxes):>14}"
+            f"{fmt_money(point.living):>14}{fmt_money(point.saved):>14}{fmt_pct(point.savings_rate):>10}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _loans_text(report: Report) -> str:
+    lines = [_header("Loans", report.period.label)]
+    if not report.loans:
+        lines.append("No loans are configured.")
+        return "\n".join(lines) + "\n"
+    for loan in report.loans:
+        lines.extend(
+            [
+                loan.name,
+                f"{'Remaining balance':<32}{fmt_money(loan.balance):>14}",
+                f"{'Interest paid, year to date':<32}{fmt_money(loan.interest_ytd):>14}",
+                f"{'Interest paid, all time':<32}{fmt_money(loan.interest_all):>14}",
+                f"{'Annual rate':<32}{fmt_pct(loan.annual_rate):>14}",
+                f"{'Maturity':<32}{loan.maturity.isoformat():>14}",
+                f"{'Payments left':<32}{loan.payments_left:>14}",
+                f"{'Payment to finish on time':<32}{fmt_money(loan.scheduled_payment):>14}",
+                f"{'Interest still to pay':<32}{fmt_money(loan.remaining_interest):>14}",
+                f"{'Projected payoff':<32}{(loan.payoff_date.isoformat() if loan.payoff_date else 'n/a'):>14}",
+                f"{'Most recent payment':<32}{fmt_money(loan.recent_payment):>14}",
+                f"{'Payoff at that payment':<32}{(loan.recent_payoff_date.isoformat() if loan.recent_payoff_date else 'n/a'):>14}",
+                "",
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _spending_text(report: Report) -> str:
+    lines = [
+        _header("Trailing 12-month spending", report.period.label, "Top-level expense categories, at the amount paid."),
+        f"{'Category':<24}{'Amount':>14}",
+        "-" * 38,
+    ]
+    for row in report.spending:
+        lines.append(f"{row.category:<24}{fmt_money(row.amount):>14}")
+    return "\n".join(lines) + "\n"
+
+
+def _subscriptions_text(report: Report) -> str:
+    lines = [
+        _header("Subscriptions and recurring charges", report.period.label),
+        f"{'Payee':<28}{'Cadence':<12}{'Count':>6}{'Typical':>12}{'Annualized':>14}{'Last':>12}",
+        "-" * 86,
+    ]
+    for row in report.subscriptions:
+        lines.append(
+            f"{row.payee:<28}{row.cadence:<12}{row.count:>6}{fmt_money(row.typical):>12}"
+            f"{fmt_money(row.annualized):>14}{row.last_date.isoformat():>12}"
+        )
+    if not report.subscriptions:
+        lines.append("No repeated payee and amount was found.")
+    return "\n".join(lines) + "\n"
+
+
+def _reconciliation_text(report: Report) -> str:
+    recon = report.reconciliation
+    lines = [_header("Reconciliation", report.period.label)]
+
+    def items(title: str, rows) -> None:
+        lines.append(title)
+        if not rows:
+            lines.append("  none")
+            return
+        for row in rows:
+            lines.append(f"  {row.date.isoformat()}  {row.payee or '-'}  {row.account}  {fmt_money(row.amount)}")
+
+    items("Uncleared", recon.uncleared)
+    lines.append("")
+    items("Pending", recon.pending)
+    lines.append("")
+
+    def balances(title: str, rows) -> None:
+        lines.append(title)
+        if not rows:
+            lines.append("  none")
+            return
+        for row in rows:
+            lines.append(f"  {row.account}  {fmt_money(row.amount)}")
+
+    balances("Equity:Adjustment", recon.adjustment)
+    lines.append("")
+    balances("Unknown or uncategorized", recon.unknown)
+    lines.append("")
+    balances("Payables", recon.payables)
+    lines.append("")
+    balances("Receivables", recon.receivables)
+    lines.append("")
+    lines.append("Commodity prices")
+    if report.warnings:
+        lines.extend(f"  {warning}" for warning in report.warnings)
+    else:
+        lines.append("  none")
+    return "\n".join(lines) + "\n"
+
+
+def _tax_text(report: Report) -> str:
+    tax = report.tax
+    lines = [
+        _header(f"Tax-year income, {report.period.year}", report.period.label, "Year to date through the report month."),
+        f"{'Wages':<32}{fmt_money(tax.wages):>14}",
+        f"{'Employer 401(k) match':<32}{fmt_money(tax.employer_match):>14}",
+        f"{'Employer HSA':<32}{fmt_money(tax.employer_hsa):>14}",
+        f"{'Dividends':<32}{fmt_money(tax.dividends):>14}",
+        f"{'Capital gains':<32}{fmt_money(tax.capital_gains):>14}",
+        f"{'Other income':<32}{fmt_money(tax.other_income):>14}",
+        "",
+        f"{'Federal withholding':<32}{fmt_money(tax.federal):>14}",
+        f"{'State withholding':<32}{fmt_money(tax.state):>14}",
+        f"{'City withholding':<32}{fmt_money(tax.city):>14}",
+    ]
     return "\n".join(lines) + "\n"
