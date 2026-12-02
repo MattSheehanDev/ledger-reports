@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from html import escape
 
@@ -39,7 +40,13 @@ def render_dashboard(report: Report) -> str:
     warning_block = f"<section class='banner'><h2>Price warnings</h2><ul>{warnings}</ul></section>" if warnings else ""
     savings = report.savings
     drawdown = report.drawdown
-    loan_card = f"<div class='card'><h2>Loan payoff</h2>{charts[5]}</div>" if charts[5] else "<div></div>"
+    loan_title, loan_note = _loan_card_copy(report)
+    loan_card = (
+        f"<div class='card'><h2>{escape(loan_title)}</h2>"
+        f"<p class='note'>{escape(loan_note)}</p>{charts[5]}</div>"
+        if charts[5]
+        else "<div></div>"
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -376,18 +383,89 @@ def _contribution_chart(report: Report) -> go.Figure:
     return _apply(figure, height=_bar_height(len(lines), minimum=360), margin={"l": 160, "r": 32, "t": 16, "b": 72})
 
 
-def _loan_chart(report: Report) -> go.Figure | None:
-    if not report.loans or not report.loans[0].projection:
-        return None
-    loan = report.loans[0]
-    figure = go.Figure(
-        go.Scatter(
-            x=[point[0].isoformat() for point in loan.projection],
-            y=[float(money(point[1])) for point in loan.projection],
-            mode="lines",
-            line={"color": "#9c3b2e"},
-            name=loan.name,
+def _loan_card_copy(report: Report) -> tuple[str, str]:
+    loans = [loan for loan in report.loans if loan.projection or loan.history]
+    if not loans:
+        return "Loan payoff", ""
+    if len(loans) == 1:
+        loan = loans[0]
+        payoff = _friendly_date(loan.payoff_date)
+        note = (
+            f"Balance {fmt_money(loan.balance)} at {fmt_pct(loan.annual_rate)}, "
+            f"{fmt_money(loan.scheduled_payment)}/mo, projected payoff {payoff}."
         )
+        return f"Loan payoff: {loan.name}", note
+    return (
+        "Loan payoff",
+        "One line per loan. Solid is the actual balance; dashed is the projection from this report date.",
     )
+
+
+def _friendly_date(value: date | None) -> str:
+    if value is None:
+        return "n/a"
+    return f"{value.strftime('%B')} {value.day}, {value.year}"
+
+
+def _loan_chart(report: Report) -> go.Figure | None:
+    loans = [loan for loan in report.loans if loan.projection or loan.history]
+    if not loans:
+        return None
+    colors = ["#9c3b2e", "#1f4e79", "#0f6e56", "#5c4d7a", "#c4a35a"]
+    figure = go.Figure()
+    for index, loan in enumerate(loans):
+        color = colors[index % len(colors)]
+        if len(loans) == 1:
+            actual_name, projected_name = "Actual", "Projected"
+        else:
+            actual_name, projected_name = f"{loan.name} (actual)", f"{loan.name} (projected)"
+        if loan.history:
+            figure.add_trace(
+                go.Scatter(
+                    x=[point[0].isoformat() for point in loan.history],
+                    y=[float(money(point[1])) for point in loan.history],
+                    mode="lines",
+                    line={"color": color, "width": 2.4},
+                    name=actual_name,
+                    hovertemplate="%{x}: %{y:$,.2f}<extra>%{fullData.name}</extra>",
+                )
+            )
+        if loan.projection:
+            figure.add_trace(
+                go.Scatter(
+                    x=[point[0].isoformat() for point in loan.projection],
+                    y=[float(money(point[1])) for point in loan.projection],
+                    mode="lines",
+                    line={"color": color, "width": 2.4, "dash": "dash"},
+                    name=projected_name,
+                    hovertemplate="%{x}: %{y:$,.2f}<extra>%{fullData.name}</extra>",
+                )
+            )
+    starts, ends = [], []
+    for loan in loans:
+        if loan.history:
+            starts.append(loan.history[0][0])
+            ends.append(loan.history[-1][0])
+        if loan.projection:
+            starts.append(loan.projection[0][0])
+            ends.append(loan.projection[-1][0])
+    if starts:
+        first, last = min(starts), max(ends)
+        figure.update_xaxes(
+            title="Date",
+            range=[date(first.year, 1, 1).isoformat(), date(last.year, 12, 31).isoformat()],
+            tickformat="%Y",
+            dtick="M12",
+            tick0=f"{first.year}-01-01",
+            automargin=True,
+        )
+    else:
+        figure.update_xaxes(title="Date", automargin=True)
     figure.update_yaxes(title="Balance", gridcolor="#e3d9c8", title_standoff=12)
-    return _apply(figure, height=400, margin={"l": 80, "r": 32, "t": 24, "b": 56})
+    return _apply(
+        figure,
+        height=400,
+        margin={"l": 80, "r": 24, "t": 36, "b": 56},
+    ).update_layout(
+        legend={"orientation": "h", "y": 1.08, "x": 0, "xanchor": "left", "font": {"size": 12}},
+    )

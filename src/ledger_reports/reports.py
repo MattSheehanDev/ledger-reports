@@ -231,6 +231,7 @@ class LoanReport:
     recent_payment: Decimal | None
     recent_payoff_date: date | None
     projection: list[tuple[date, Decimal]]
+    history: list[tuple[date, Decimal]]
 
 
 @dataclass(frozen=True)
@@ -907,6 +908,19 @@ def _account_balance(journal: Journal, end: date, prefix: str) -> Decimal:
     return total
 
 
+
+def _last_loan_activity(journal: Journal, spec: LoanSpec, end: date) -> date | None:
+    latest: date | None = None
+    prefixes = (spec.liability_account, spec.interest_account)
+    for posting in journal.postings:
+        if posting.virtual or posting.date >= end:
+            continue
+        if any(posting.account == prefix or posting.account.startswith(prefix + ":") for prefix in prefixes):
+            if latest is None or posting.date > latest:
+                latest = posting.date
+    return latest
+
+
 def _loans(journal: Journal, config: Config, period: Period) -> list[LoanReport]:
     return [_one_loan(journal, spec, period) for spec in config.loans]
 
@@ -931,8 +945,21 @@ def _one_loan(journal: Journal, spec: LoanSpec, period: Period) -> LoanReport:
             if amount is not None:
                 recent += amount
                 saw_payment = True
-    payments_left = _months_after(period.now, spec.maturity) if owed > 0 else 0
-    payment, remaining_interest, projection = _amortize(owed, spec.annual_rate, payments_left, period.now)
+    # Count remaining payments from the last actual loan activity, not the
+    # calendar month-end. A mid-December report has no December payment yet,
+    # so using period.now would drop a month and inflate the payment.
+    anchor = _last_loan_activity(journal, spec, period.end) or period.now
+    payments_left = _months_after(anchor, spec.maturity) if owed > 0 else 0
+    # Date the payment schedule from the last actual activity so a mid-month
+    # report does not skip the current month's still-upcoming payment and
+    # push the payoff out by a month. Re-date any point that would fall
+    # before the report date, then start the series at the current balance.
+    payment, remaining_interest, raw = _amortize(owed, spec.annual_rate, payments_left, anchor)
+    projection: list[tuple[date, Decimal]] = []
+    if owed > 0:
+        projection.append((period.now, money(owed)))
+        projection.extend((max(when, period.now), remaining) for when, remaining in raw)
+    history = _loan_history(journal, spec, period)
     payoff = projection[-1][0] if projection else None
     if payoff is not None and (payoff.year, payoff.month) == (spec.maturity.year, spec.maturity.month):
         payoff = spec.maturity
@@ -951,7 +978,26 @@ def _one_loan(journal: Journal, spec: LoanSpec, period: Period) -> LoanReport:
         recent_payment=recent if saw_payment else None,
         recent_payoff_date=recent_payoff,
         projection=projection,
+        history=history,
     )
+
+
+def _loan_history(journal: Journal, spec: LoanSpec, period: Period) -> list[tuple[date, Decimal]]:
+    """Month-end ledger balances from the first posting through the report date."""
+    prefix = spec.liability_account
+    started: date | None = None
+    for posting in journal.postings:
+        if posting.virtual or posting.date >= period.end:
+            continue
+        if posting.account == prefix or posting.account.startswith(prefix + ":"):
+            if started is None or posting.date < started:
+                started = posting.date
+    if started is None:
+        return []
+    points: list[tuple[date, Decimal]] = []
+    for month in month_ends_through(started, period.now):
+        points.append((month.now, money(-_account_balance(journal, month.end, prefix))))
+    return points
 
 
 def _amortize(balance: Decimal, annual_rate: Decimal, payments: int, as_of: date):

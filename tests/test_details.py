@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from datetime import date
+from decimal import Decimal
+
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -134,3 +137,42 @@ def test_allocation_groups_slices_under_two_percent(report):
         for row in report.performance.by_commodity
         if row.market
     )
+
+
+def test_loan_chart_labels_the_configured_loan(report):
+    from ledger_reports.dashboard import _loan_chart
+    from ledger_reports.money import fmt_money, fmt_pct, money
+
+    figure = _loan_chart(report)
+    assert figure is not None
+    names = [trace.name for trace in figure.data]
+    assert "Actual" in names and "Projected" in names
+    dashed = [trace for trace in figure.data if trace.line.dash == "dash"]
+    solid = [trace for trace in figure.data if trace.line.dash in (None, "solid")]
+    assert dashed and solid
+    assert dashed[0].x[0] == report.period.now.isoformat()
+    assert money(Decimal(str(dashed[0].y[0]))) == money(report.loans[0].balance)
+    assert solid[0].x[0].startswith("2024-01")
+
+    html = render_dashboard(report)
+    assert "Loan payoff: Car loan" in html
+    assert fmt_money(report.loans[0].balance) in html
+    assert fmt_pct(report.loans[0].annual_rate) in html
+    assert f"{fmt_money(report.loans[0].scheduled_payment)}/mo" in html
+    assert "August 15, 2031" in html  # fixture maturity, used when month matches
+
+
+def test_loan_chart_draws_a_named_trace_for_each_loan(report):
+    from ledger_reports.dashboard import _loan_chart
+
+    other = replace(
+        report.loans[0],
+        name="Second loan",
+        projection=[(report.period.now, Decimal("800.00")), (date(2028, 1, 1), Decimal("0.00"))],
+        history=[(date(2026, 6, 30), Decimal("1000.00")), (report.period.now, Decimal("800.00"))],
+    )
+    figure = _loan_chart(replace(report, loans=[report.loans[0], other]))
+    names = [trace.name for trace in figure.data]
+    assert any("Car loan" in name for name in names)
+    assert any("Second loan" in name for name in names)
+    assert sum(1 for trace in figure.data if trace.line.dash == "dash") == 2

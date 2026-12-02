@@ -105,11 +105,28 @@ def test_loan_payoff_matches_the_fixture_schedule(report):
     assert loan.payoff_date is not None
     assert loan.payoff_date.year == 2031
     assert loan.projection[-1][1] == Decimal("0.00")
+    assert loan.projection[0][0] == date(2026, 11, 30)
+    assert money(loan.projection[0][1]) == money(loan.balance)
+    assert loan.history
+    assert loan.history[0][0] == date(2024, 1, 31)
+    assert loan.history[-1][0] == date(2026, 11, 30)
+    assert money(loan.history[-1][1]) == money(loan.balance)
     assert loan.recent_payment == Decimal("210.00")
     assert loan.recent_payoff_date is not None
 
 
+def test_loan_schedule_holds_steady_until_the_next_payment(journal, config, report):
+    """December has the same balance and payment as November until a payment posts."""
+    later = build_report(journal, config, 2026, 12)
+    assert later.loans[0].payments_left == report.loans[0].payments_left
+    assert money(later.loans[0].scheduled_payment) == money(report.loans[0].scheduled_payment)
+    assert money(later.loans[0].balance) == money(report.loans[0].balance)
+    assert later.loans[0].projection[0][0] == date(2026, 12, 31)
+    assert later.loans[0].payoff_date == report.loans[0].payoff_date
+
+
 def test_trailing_spending_and_subscriptions(report):
+
     spending = {row.category: row.amount for row in report.spending}
     assert spending["Housing"] == Decimal("19140.00")
     assert spending["Food"] == Decimal("4800.00")

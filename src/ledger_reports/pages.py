@@ -109,6 +109,7 @@ tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
 tr.group td { background: #f6f0e3; font-weight: 600; }
 td.neg, .neg { color: var(--clay); }
 .note { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+.card > .note { margin: 0 12px 8px; }
 .calc { background: var(--card); border: 1px solid var(--line); padding: 4px 16px 12px; margin-top: 16px; }
 .calc code { font-family: Menlo, monospace; font-size: 13px; }
 .links { font-family: "Segoe UI", sans-serif; font-size: 14px; }
