@@ -1,0 +1,107 @@
+"""Command line: ``reports run 2026/11`` and ``reports dashboard``."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+
+from ledger_reports import __version__
+from ledger_reports.config import ConfigError, find_config, load_config
+from ledger_reports.dashboard import render_dashboard
+from ledger_reports.dates import MonthError, parse_month
+from ledger_reports.ledger import LedgerError, load_journal
+from ledger_reports.reports import build_report
+from ledger_reports.text import render_reports
+
+app = typer.Typer(add_completion=False, no_args_is_help=True, help="Reports for a ledger-cli 3.x journal.")
+
+
+def _prepare(config_path: Path | None, month: str | None):
+    try:
+        path = find_config(config_path)
+        config = load_config(path)
+    except ConfigError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+    try:
+        journal = load_journal(config.journal, config.price_db)
+    except LedgerError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    if month is None:
+        if not journal.postings:
+            typer.secho("The journal has no postings.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2)
+        latest = max(posting.date for posting in journal.postings)
+        year, month_number = latest.year, latest.month
+    else:
+        try:
+            year, month_number = parse_month(month)
+        except MonthError as exc:
+            typer.secho(str(exc), fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2) from exc
+    report = build_report(journal, config, year, month_number)
+    return config, report
+
+
+def _write_text(config, report) -> Path:
+    period = report.period
+    folder = config.output_dir / f"FY{period.year}" / period.folder
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, body in render_reports(report).items():
+        (folder / name).write_text(body, encoding="utf-8")
+    return folder
+
+
+def _write_dashboard(config, report) -> Path:
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    destination = config.output_dir / "dashboard.html"
+    destination.write_text(render_dashboard(report), encoding="utf-8")
+    return destination
+
+
+@app.callback()
+def main() -> None:
+    """Monthly ledger reports. Configuration lives in config.toml."""
+
+
+@app.command()
+def run(
+    month: str = typer.Argument(..., help="Report month, as YYYY/mm."),
+    config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
+    stdout: bool = typer.Option(False, "--stdout", help="Also print the text reports."),
+    dashboard: bool = typer.Option(True, "--dashboard/--no-dashboard", help="Also write the HTML dashboard."),
+) -> None:
+    """Write text reports for one month, and the dashboard unless disabled."""
+    loaded, report = _prepare(config, month)
+    folder = _write_text(loaded, report)
+    typer.echo(f"Wrote text reports to {folder}")
+    if dashboard:
+        html = _write_dashboard(loaded, report)
+        typer.echo(f"Wrote {html}")
+    if stdout:
+        for name, body in render_reports(report).items():
+            typer.echo(f"\n# {name}\n")
+            typer.echo(body, nl=False)
+
+
+@app.command()
+def dashboard(
+    month: str | None = typer.Argument(None, help="Report month, as YYYY/mm. Defaults to the latest posting."),
+    config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
+) -> None:
+    """Write the self-contained HTML dashboard."""
+    loaded, report = _prepare(config, month)
+    html = _write_dashboard(loaded, report)
+    typer.echo(f"Wrote {html} for {report.period.label}")
+
+
+@app.command()
+def version() -> None:
+    """Print the package version."""
+    typer.echo(__version__)
+
+
+if __name__ == "__main__":
+    app()
