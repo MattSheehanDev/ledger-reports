@@ -46,6 +46,8 @@ That writes `output/FY2026/November/*.txt` and `output/dashboard.html`. Open the
 cp config.example.toml config.toml
 ```
 
+A checkout of the private journal can live in `ledger-data/` inside this repository. That directory is gitignored. This workspace's `config.toml` points at `ledger-data/data/general.ledger` and `ledger-data/data/prices.ledger`.
+
 Edit `config.toml`:
 
 - `journal` is the main ledger file.

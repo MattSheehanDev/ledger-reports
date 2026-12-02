@@ -19,6 +19,9 @@ test.sh
 # Personal config. Copy config.example.toml and keep the real file untracked.
 config.toml
 
+# Private journal checkout (MattSheehanDev/ledger-data). Never commit this.
+ledger-data/
+
 # Generated reports stay in the working tree only.
 output/
 
