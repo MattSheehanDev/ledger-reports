@@ -7,7 +7,9 @@ BEGIN="${year}/01/01"
 next_year=`expr $year + 1`
 END="${next_year}/01/01"
 
-ledger reg "Contributions:${year}:Vanguard:Roth IRA" \
+# Every IRA contribution account for the year, including Roth and Traditional
+# under any institution (Contributions:2026:Vanguard:Traditional IRA, and so on).
+ledger reg "/^Contributions:${year}:.*IRA/" \
 -e $END \
 > "${month_dir}/ira-contributions.txt"
 

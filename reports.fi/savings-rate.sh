@@ -10,15 +10,6 @@ MONTH=${month}
 MONTH_LONG="${month_long}"
 
 
-# BEGIN="2017/06"
-# END="2017/07/01"
-# NOW="2017/06/30"
-
-# YEAR=2017
-# MONTH=06
-# MONTH_LONG="June"
-
-
 # take the last line and remove spaces
 income_before_tax_month=$(\
 ledger bal "/^Revenues/" \
@@ -123,60 +114,3 @@ printf '%.0s-' {1..80}
 printf "\n"
 printf "$pformat" "Savings rate, excluding tax" "" $(printf "%.*f%%\n" 2 $savings_rate_after_tax_avg) $(printf "%.*f%%\n" 2 $savings_rate_after_tax)
 printf "$pformat" "Savings rate" "" $(printf "%.*f%%\n" 2 $savings_rate_before_tax_avg) $(printf "%.*f%%\n" 2 $savings_rate_before_tax)
-
-
-
-
-# income_before_tax_month=$(\
-# ledger bal "/^Revenues/" -X $ --invert -c \
-# -f "${LEDGER_FILE}" --price-db "${LEDGER_PRICES}" -p $BEGIN --now $NOW -e $END \
-# | tail -n 1 | sed -e 's/^[ \t]*//' \
-# )
-# monthly_income_before_tax_clean=$(echo $income_before_tax_month | sed 's/[,$]//g')
-
-
-# income_before_tax=$(\
-# ledger bal "/^Revenues/" -X $ --invert -c \
-# -f ${LEDGER_FILE} --price-db ${LEDGER_PRICES} \
-# --now $NOW -b "$YEAR/01/01" -e $END \
-# --balance-format "%(display_total)\n%(display_total / $MONTH)\n" \
-# )
-# income_before_tax_total=$(echo "$income_before_tax" | tail -n 2 | head -n 1 | sed -e 's/^[ \t]*//')
-# income_before_tax_avg=$(echo "$income_before_tax" | tail -n 1 | sed -e 's/^[ \t]*//')
-# income_before_tax_avg_clean=$(echo $income_before_tax_avg | sed 's/[,$]//g')
-
-
-# income_after_tax_month=$(\
-# ledger bal "/^Revenues/" "/^Expenses:(Tax:(?!Sales)|Deductions)/" -X $ --invert \
-# -f ${LEDGER_FILE} --price-db ${LEDGER_PRICES} -p $BEGIN --now $NOW -c -e $END \
-# | tail -n 1 | sed -e 's/^[ \t]*//' \
-# )
-# monthly_income_after_tax_clean=$(echo $income_after_tax_month | sed 's/[,$]//g')
-
-# income_after_tax=$(\
-# ledger bal "/^Revenues/" "/^Expenses:(Tax:(?!Sales)|Deductions)/" -X $ --invert -c \
-# -f ${LEDGER_FILE} --price-db ${LEDGER_PRICES} \
-# --now $NOW -b "$YEAR/01/01" -e $END \
-# --balance-format "%(display_total)\n%(display_total / $MONTH)\n" \
-# )
-# income_after_tax_avg=$(echo "$income_after_tax" | tail -n 1 | sed -e 's/^[ \t]*//')
-# income_after_tax_total=$(echo "$income_after_tax" | tail -n 2 | head -n 1 | sed -e 's/^[ \t]*//')
-# avg_income_after_tax_clean=$(echo $income_after_tax_avg | sed 's/[,$]//g')
-
-# income_after_expenses_month=$(\
-# ledger bal ^Revenues ^Expenses -X $ --invert \
-# --price-db ${LEDGER_PRICES} -p $BEGIN --now $NOW -c \
-# | tail -n 1 | sed -e 's/^[ \t]*//' \
-# )
-# monthly_income_after_expenses_clean=$(echo $income_after_expenses_month | sed 's/[,$]//g')
-
-# income_after_expenses=$(\
-# ledger bal "/^Revenues/" "/^Expenses/" -X $ --invert -c \
-# -f ${LEDGER_FILE} --price-db ${LEDGER_PRICES} \
-# --now $NOW -b "$YEAR/01/01" -e $END \
-# --balance-format "%(display_total)\n%(display_total / $MONTH)\n" \
-# )
-# income_after_expenses_avg=$(echo "$income_after_expenses" | tail -n 1 | sed -e 's/^[ \t]*//')
-# income_after_expenses_total=$(echo "$income_after_expenses" | tail -n 2 | head -n 1 | sed -e 's/^[ \t]*//')
-# income_after_expenses_avg_clean=$(echo $income_after_expenses_avg | sed 's/[,$]//g')
-

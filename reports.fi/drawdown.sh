@@ -9,17 +9,8 @@ YEAR=${year}
 MONTH=${month}
 MONTH_LONG="${month_long}"
 
-# BEGIN="2017/06"
-# END="2017/07/01"
-# NOW="2017/06/30"
-
-# YEAR=2017
-# MONTH=06
-# MONTH_LONG="June"
-
-
-
-withdrawal_rate="0.0385"
+# Override with LEDGER_WITHDRAWAL_RATE (a fraction: 3.85% is 0.0385).
+withdrawal_rate="${LEDGER_WITHDRAWAL_RATE:-0.0385}"
 withdrawal_rate_percent=$(printf "%.*f\n" 2 $(echo "$withdrawal_rate*100" | bc -l))
 
 net_worth=$(\
@@ -46,7 +37,8 @@ ledger bal "/^Expenses:(?!Tax|Deductions)/" "/^Expenses:Tax:Sales/" \
 withdrawal_amount_monthly=$(\
 ledger bal "^Assets" "^Liabilities" \
 -c --now $NOW -e $END \
---balance-format "%/%(quantity(display_total * 0.0385 / 12)) \n" \
+--balance-format "%(quantity(display_total * ${withdrawal_rate} / 12))\n" \
+| tail -n 1 | sed -e 's/^[ \t]*//' \
 )
 
 
@@ -70,34 +62,3 @@ printf '%.0s-' {1..80}
 printf "\n"
 printf "$pformat" "Coverage of expenses" $(printf "%.*f%%\n" 2 $total_coverage_avg) $(printf "%.*f%%\n" 2 $total_coverage)
 printf "$pformat" "Required withdrawal rate" $(printf "%.*f%%\n" 2 $required_drawdown_avg) $(printf "%.*f%%\n" 2 $required_drawdown)
-
-
-
-
-# net_worth=$(\
-# ledger bal ^Assets ^Liabilities -X $ -c --price-db ${LEDGER_PRICES} -f ${LEDGER_FILE} \
-# --now $NOW -e $END \
-# | tail -n 1 | sed -e 's/^[ \t]*//' \
-# )
-# net_worth_clean=$(echo $net_worth | sed 's/[,$]//g')
-
-
-# monthly_expenses_except_tax=$(\
-# ledger bal "/^Expenses:(?!Tax|Deductions)/" "/^Expenses:Tax:Sales/" -X $ --invert -c \
-# -f $LEDGER_FILE --price-db $LEDGER_PRICES -p $BEGIN --now $NOW -e $END \
-# | tail -n 1 | sed -e 's/^[ \t]*//' \
-# )
-# monthly_expenses_except_tax_clean=$(echo $monthly_expenses_except_tax | sed 's/[,$-]//g')
-
-
-# --balance-format "%(display_total)\n%(display_total / $MONTH)\n" \
-# expenses_except_tax_avg=$(echo "$expenses_except_tax" | tail -n 1 | sed -e 's/^[ \t]*//')
-# expenses_except_tax_avg_clean=$(echo $expenses_except_tax_avg | sed 's/[,$-]//g')
-
-
-# withdrawal_amount_monthly=$(\
-# ledger bal "^Assets" "^Liabilities" -X $ -c --price-db $LEDGER_PRICES -f $LEDGER_FILE \
-# --now $NOW -e $END \
-# --balance-format "%/%-(display_total * 0.0385 / 12) \n" \
-# )
-# withdrawal_amount_monthly_clean=$(echo $withdrawal_amount_monthly | sed 's/[,$-]//g')

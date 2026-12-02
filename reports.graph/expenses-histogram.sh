@@ -10,11 +10,14 @@ end="${until_date}"
 now="${now_date}"
 
 
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/ledger-reports.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
+
 ledger bal "${LEDGER_ACCT}" \
 --sort="-abs(amount)" --no-total --flat -J \
 -b ${begin} -e ${end} --now ${now} --current \
 --plot-total-format="%(partial_account(options.flat)) %(abs(quantity(scrub(display_total))))\n" \
-> ledgeroutput1.tmp
+> "$tmpdir/ledgeroutput1.tmp"
 
 (cat <<EOF) | gnuplot
   set terminal $LEDGER_TERM
@@ -27,7 +30,5 @@ ledger bal "${LEDGER_ACCT}" \
   set grid ytics
   set title "Histogram of ${LEDGER_ACCT}"
   set ylabel "Amount"
-  plot "ledgeroutput1.tmp" using 2:xticlabels(1) notitle linecolor rgb "light-turquoise", '' using 0:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
+  plot "$tmpdir/ledgeroutput1.tmp" using 2:xticlabels(1) notitle linecolor rgb "light-turquoise", '' using 0:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
 EOF
-
-rm ledgeroutput*.tmp

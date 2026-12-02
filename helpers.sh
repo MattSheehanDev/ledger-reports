@@ -27,7 +27,7 @@ months_long[10]="October"
 months_long[11]="November"
 months_long[12]="December"
 
-# Array of month days
+# Array of month days. February is overwritten for leap years in parse_date.
 declare month_days
 month_days[1]=31
 month_days[2]=28
@@ -59,24 +59,13 @@ remove_existing_file(){
   fi
 }
 check_last_result(){
-  # some third party scripts don't return exit codes properly,
-  # so if the last exit code exists and does not equal zero then
-  # we alert a failure.
-  # otherwise, if there is no last error code returned, then we'll
-  # assume it finished successfully.
-  if [[ -n $? ]] && [[ $? -ne 0 ]]; then
-    echo -e $startRedBold$?$endColor
-    exit 1
+  # Capture $? on the first line. A later [[ test replaces it, so reading
+  # $? again in the same conditional never sees the original failure.
+  local status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo -e "${startRedBold}${status}${endColor}"
+    exit "$status"
   fi
-  # if [[ -n $? ]]; then
-  #   if [[ $? != "0" ]]; then
-  #     echo -e $start_red$?$end_color
-  #     exit 1
-  #   fi
-  # elif [[ $? -ne 0 ]]; then
-  #   echo -e $start_red$?$end_color
-  #   exit 1
-  # fi
 }
 
 #
@@ -84,13 +73,33 @@ check_last_result(){
 # Replaces all instances of '/' with ' ' in variable $1, then interprets the space
 # delimitted string as an array (...)
 #
+is_leap_year(){
+  local year=$((10#$1))
+  if (( year % 400 == 0 )); then
+    return 0
+  fi
+  if (( year % 100 == 0 )); then
+    return 1
+  fi
+  if (( year % 4 == 0 )); then
+    return 0
+  fi
+  return 1
+}
+
 parse_date(){
   local arr=(${1//\// })                   # local variable
 
   local year=${arr[0]}                     # local variable
   local month=${arr[1]}                    # local variable
-  local month_long=${months_long[$month]}  # local variable
-  local month_day=${month_days[$month]}
+  local month_index=$((10#$month))
+  local month_long=${months_long[$month_index]}  # local variable
+  local month_day=${month_days[$month_index]}
+
+  # month_days[2] is the common-year length. Leap years have a 29th.
+  if [[ "$month_index" -eq 2 ]] && is_leap_year "$year"; then
+    month_day=29
+  fi
 
   echo "$year $month $month_long $month_day"
 }
@@ -102,4 +111,5 @@ parse_date(){
 export -f create_dir
 export -f remove_existing_file
 export -f check_last_result
+export -f is_leap_year
 export -f parse_date

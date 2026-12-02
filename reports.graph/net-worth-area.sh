@@ -1,10 +1,11 @@
 #!/bin/bash
 
 
-# --immediate prevents ledger from caclulating the prices of commodities lazily
-# --no-revalued prevents ledger from making adjustments if the price of a commodity changes
+# Include commodity revaluations. --no-revalued would freeze the chart at cost
+# and hide market price moves. Cash-flow charts still pass --no-revalued so
+# price changes are not mixed into income and expenses.
 
-# Creates an area plot with revenues and expenses.
+# Creates an area plot of assets and liabilities.
 # Graphs up to, but not more than, the last twelve months.
 # Takes three arguments/environment variables,
 # YEAR, MONTH, and DATE_NOW (year/month/last day of the month).
@@ -26,22 +27,22 @@ now=$now_date
 LEDGER_TERM="svg enhanced background rgb 'white' size 1280,720"
 LEDGER_PLOT_FORMAT="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n"
 
-# Plot assets and liabilities
-# ledger reg -J ^Assets -X $ -M  --now 2016/12/31 -c -n  --no-revalued --immediate
-
+# Plot assets and liabilities. Revaluations stay on so price moves change the total.
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/ledger-reports.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
 
 ledger reg "^Assets" \
--M --collapse -J -R --no-revalued \
+-M --collapse -J -R \
 -e "${end}" --now "${now}" --display "d>=[${begin}]" --current \
 --plot-total-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n" \
-> ledgeroutput1.tmp
+> "$tmpdir/ledgeroutput1.tmp"
 
 
 ledger reg "^Liabilities" \
--M --collapse -J -R --no-revalued \
+-M --collapse -J -R \
 -e "${end}" --now "${now}" --display "d>=[${begin}]" --current \
 --plot-total-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n" \
-> ledgeroutput2.tmp
+> "$tmpdir/ledgeroutput2.tmp"
 
 
 LAST_YEAR=`expr $YEAR - 1`
@@ -60,7 +61,5 @@ END="$YEAR-$MONTH-10"
   set title "Net Worth"
   set ylabel "Amount of Assets and Liabilities"
   set style fill transparent solid 0.6 noborder
-  plot "ledgeroutput1.tmp" using 1:2 with filledcurves x1 title "Assets" linecolor rgb "light-salmon", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle, "ledgeroutput2.tmp" using 1:2 with filledcurves y1=0 title "Liabilities" linecolor rgb "seagreen", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
+  plot "$tmpdir/ledgeroutput1.tmp" using 1:2 with filledcurves x1 title "Assets" linecolor rgb "light-salmon", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle, "$tmpdir/ledgeroutput2.tmp" using 1:2 with filledcurves y1=0 title "Liabilities" linecolor rgb "seagreen", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
 EOF
-
-rm ledgeroutput*.tmp

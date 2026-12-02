@@ -23,18 +23,21 @@ LEDGER_TERM="svg enhanced background rgb 'white' size 1280,720"
 # LEDGER_PLOT_FORMAT="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(scrub(t)))))\n"
 
 
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/ledger-reports.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
+
 ledger reg "^Revenues" \
 -M --collapse -j -R --no-revalued \
 -b ${begin} -e ${end} --now ${now} --current \
 --plot-amount-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(scrub(t)))))\n" \
-> ledgeroutput1.tmp
+> "$tmpdir/ledgeroutput1.tmp"
 
 
 ledger reg "^Expenses" \
 -M --collapse -j -R --no-revalued \
 -b ${begin} -e ${end} --now ${now} --current \
 --plot-amount-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(scrub(t)))))\n" \
-> ledgeroutput2.tmp
+> "$tmpdir/ledgeroutput2.tmp"
 
 (cat <<EOF) | gnuplot
   set terminal $LEDGER_TERM
@@ -47,7 +50,5 @@ ledger reg "^Expenses" \
   set grid ytics
   set title "Monthly Income and Expenses"
   set ylabel "Amount"
-  plot "ledgeroutput1.tmp" using 2:xticlabels(strftime('%b', strptime('%Y-%m-%d', strcol(1)))) title "Income" linecolor rgb "light-salmon", '' using 0:2:2 with labels left font "Courier,8" rotate by 15 offset -4,0.5 textcolor linestyle 0 notitle, "ledgeroutput2.tmp" using 2 title "Expenses" linecolor rgb "light-green", '' using 0:2:2 with labels left font "Courier,8" rotate by 15 offset 0,0.5 textcolor linestyle 0 notitle
+  plot "$tmpdir/ledgeroutput1.tmp" using 2:xticlabels(strftime('%b', strptime('%Y-%m-%d', strcol(1)))) title "Income" linecolor rgb "light-salmon", '' using 0:2:2 with labels left font "Courier,8" rotate by 15 offset -4,0.5 textcolor linestyle 0 notitle, "$tmpdir/ledgeroutput2.tmp" using 2 title "Expenses" linecolor rgb "light-green", '' using 0:2:2 with labels left font "Courier,8" rotate by 15 offset 0,0.5 textcolor linestyle 0 notitle
 EOF
-
-rm ledgeroutput*.tmp

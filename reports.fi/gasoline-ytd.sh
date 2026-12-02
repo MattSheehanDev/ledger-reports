@@ -1,19 +1,9 @@
 #!/bin/bash
 
 
-END="2017/10/01"
-YEAR=2017
-MONTH=9
-
-
-# # remember that -b is inclusive and -e is exclusive.
-# # so -b 2016/01/01 -e 2017/01/01, starts on the first of 2016 and
-# # goes UP TO but not including the first of 2017.
-# END="${until_date}"
-
-# YEAR=$year
-# MONTH=$month
-
+# Dates come from reports.sh (year / until_date). Do not hardcode a year.
+END="${until_date}"
+YEAR=$year
 
 
 printf "%-9s %-7s %-s\n" "Gallons" "$/Gal" "Automobile"
@@ -27,5 +17,3 @@ ledger bal "^Expenses:Auto:Gas" --exchange " " \
 %-7( market(display_total, date, '$') / quantity(market(display_total, date, 'GAL')) ) \
 %-(partial_account(false)) \
 \n%/"
-# >> "${expense_dir}price-per-gallon-ytd.txt"
-

@@ -23,18 +23,21 @@ LEDGER_TERM="svg enhanced background rgb 'white' size 1280,720"
 # LEDGER_PLOT_FORMAT="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n"
 
 
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/ledger-reports.XXXXXX")
+trap 'rm -rf "$tmpdir"' EXIT
+
 ledger reg "^Revenues" \
 -M --collapse -J -R --no-revalued \
 -b "${begin}" -e "${end}" --now "${now}" --current \
 --plot-total-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n" \
-> ledgeroutput1.tmp
+> "$tmpdir/ledgeroutput1.tmp"
 
 
 ledger reg "^Expenses" \
 -M --collapse -J -R --no-revalued \
 -b "${begin}" -e "${end}" --now "${now}" --current \
 --plot-total-format="%(format_date(date, \"%Y-%m-%d\")) %(to_int(abs(quantity(T))))\n" \
-> ledgeroutput2.tmp
+> "$tmpdir/ledgeroutput2.tmp"
 
 
 # YEAR=$(date --date='last year' +%Y)
@@ -55,7 +58,5 @@ END="$YEAR-$MONTH-10"
   set title "Cashflow"
   set ylabel "Accumulative Income and Expenses"
   set style fill transparent solid 0.6 noborder
-  plot "ledgeroutput1.tmp" using 1:2 with filledcurves x1 title "Income" linecolor rgb "light-salmon", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle, "ledgeroutput2.tmp" using 1:2 with filledcurves y1=0 title "Expenses" linecolor rgb "seagreen", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
+  plot "$tmpdir/ledgeroutput1.tmp" using 1:2 with filledcurves x1 title "Income" linecolor rgb "light-salmon", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle, "$tmpdir/ledgeroutput2.tmp" using 1:2 with filledcurves y1=0 title "Expenses" linecolor rgb "seagreen", '' using 1:2:2 with labels font "Courier,8" offset 0,0.5 textcolor linestyle 0 notitle
 EOF
-
-rm ledgeroutput*.tmp
