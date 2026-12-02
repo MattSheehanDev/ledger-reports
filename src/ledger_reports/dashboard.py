@@ -8,7 +8,9 @@ import plotly.graph_objects as go
 import plotly.io as pio
 from plotly.subplots import make_subplots
 
+from ledger_reports.details import PAGES, issue_count
 from ledger_reports.money import fmt_money, fmt_pct, money
+from ledger_reports.pages import CSS, SORT_JS, section, table
 from ledger_reports.reports import AccountAmount, Report
 
 
@@ -40,16 +42,7 @@ def render_dashboard(report: Report) -> str:
         else:
             charts.append(rendered[cursor])
             cursor += 1
-    recon = report.reconciliation
-    issue_count = (
-        len(recon.uncleared)
-        + len(recon.pending)
-        + len(recon.adjustment)
-        + len(recon.unknown)
-        + len(recon.payables)
-        + len(recon.receivables)
-        + len(report.warnings)
-    )
+    issues = issue_count(report)
     warnings = "".join(f"<li>{escape(item)}</li>" for item in report.warnings)
     warning_block = f"<section class='banner'><h2>Price warnings</h2><ul>{warnings}</ul></section>" if warnings else ""
     savings = report.savings
@@ -62,76 +55,7 @@ def render_dashboard(report: Report) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ledger reports — {escape(report.period.label)}</title>
 <style>
-:root {{
-  --ink: #1c2430;
-  --muted: #5c6570;
-  --paper: #f3efe6;
-  --card: #fffdf8;
-  --line: #e3d9c8;
-  --green: #0f6e56;
-  --clay: #9c3b2e;
-  --navy: #1f4e79;
-}}
-* {{ box-sizing: border-box; }}
-body {{
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: Palatino, "Iowan Old Style", Georgia, serif;
-  line-height: 1.45;
-}}
-main {{ max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }}
-header {{ border-bottom: 3px solid var(--green); padding-bottom: 16px; margin-bottom: 24px; }}
-.eyebrow {{
-  margin: 0;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 12px;
-  color: var(--green);
-  font-family: "Segoe UI", sans-serif;
-}}
-h1 {{ margin: 4px 0 8px; font-weight: 600; font-size: 40px; }}
-.sub {{ margin: 0; color: var(--muted); max-width: 70ch; }}
-.kpis {{
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 12px;
-  margin: 24px 0;
-}}
-.kpi {{
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--green);
-  padding: 12px 14px;
-}}
-.kpi span {{ display: block; color: var(--muted); font-size: 13px; font-family: "Segoe UI", sans-serif; }}
-.kpi strong {{
-  display: block;
-  margin-top: 4px;
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-  font-family: "Segoe UI", sans-serif;
-}}
-.grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }}
-.card, .banner, table {{ background: var(--card); border: 1px solid var(--line); }}
-.card {{ padding: 8px 8px 0; margin-top: 16px; }}
-.card h2, section h2 {{ font-size: 18px; margin: 8px 12px; }}
-.banner {{ margin: 16px 0; padding: 8px 16px 12px; border-left: 4px solid var(--clay); }}
-.banner ul {{ margin: 0; padding-left: 18px; }}
-section.table-wrap {{ margin-top: 22px; }}
-table {{ width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }}
-th, td {{ padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); font-size: 14px; }}
-th:first-child, td:first-child {{ text-align: left; }}
-th {{ font-family: "Segoe UI", sans-serif; font-weight: 600; color: var(--muted); }}
-.note {{ color: var(--muted); font-size: 13px; margin: 4px 12px 12px; }}
-footer {{ margin-top: 28px; color: var(--muted); font-size: 13px; }}
-@media (max-width: 900px) {{
-  .grid, .kpis {{ grid-template-columns: 1fr 1fr; }}
-  h1 {{ font-size: 32px; }}
-}}
-@media (max-width: 640px) {{
-  .kpis {{ grid-template-columns: 1fr; }}
-}}
+{CSS}
 </style>
 </head>
 <body>
@@ -144,12 +68,12 @@ footer {{ margin-top: 28px; color: var(--muted); font-size: 13px; }}
 </header>
 {warning_block}
 <section class="kpis">
-  {_kpi("Net worth, market", fmt_money(report.net_worth.market_total))}
-  {_kpi("Net worth, cost", fmt_money(report.net_worth.cost_total))}
-  {_kpi("Unrealized gain", fmt_money(report.net_worth.market_total - report.net_worth.cost_total))}
-  {_kpi("Savings rate", fmt_pct(savings.rate_month), "this month, pre-tax")}
-  {_kpi("Spending", fmt_money(savings.living_expenses.month), "living expenses")}
-  {_kpi("Open items", str(issue_count), "reconciliation")}
+  {_kpi("Net worth, market", fmt_money(report.net_worth.market_total), href=PAGES["networth"] + "#market")}
+  {_kpi("Net worth, cost", fmt_money(report.net_worth.cost_total), href=PAGES["networth"] + "#market")}
+  {_kpi("Unrealized gain", fmt_money(report.net_worth.market_total - report.net_worth.cost_total), href=PAGES["gain"])}
+  {_kpi("Savings rate", fmt_pct(savings.rate_month), "this month, pre-tax", href=PAGES["savings"])}
+  {_kpi("Spending", fmt_money(savings.living_expenses.month), "living expenses", href=PAGES["spending"])}
+  {_kpi("Open items", str(issues), "reconciliation", href=PAGES["open"])}
 </section>
 <div class="card"><h2>Net worth at market</h2>{charts[0]}</div>
 <div class="card"><h2>Cash flow and savings rate</h2>{charts[1]}</div>
@@ -174,101 +98,80 @@ Withdrawal this month would be {fmt_money(drawdown.withdrawal_month)}.</p>
   on or before {report.period.now.isoformat()}, the same selection as <code>ledger -X $</code>.
 </footer>
 </main>
+<script>{SORT_JS}</script>
 </body>
 </html>
 """
 
 
-def _kpi(label: str, value: str, detail: str = "") -> str:
+def _kpi(label: str, value: str, detail: str = "", href: str = "") -> str:
     extra = f"<span>{escape(detail)}</span>" if detail else ""
-    return f"<div class='kpi'><span>{escape(label)}</span><strong>{escape(value)}</strong>{extra}</div>"
+    inner = f"<span>{escape(label)}</span><strong>{escape(value)}</strong>{extra}"
+    if not href:
+        return f"<div class='kpi'>{inner}</div>"
+    return f"<a class='kpi' href='{escape(href)}' title='Open the detail report'>{inner}<span class='more'>Details &rarr;</span></a>"
 
 
 def _savings_table(report: Report) -> str:
     savings = report.savings
-    rows = (
+    columns = (
         ("Revenues before taxes", savings.income_before_tax),
         ("Taxes and deductions", savings.taxes_and_deductions),
         ("Revenues after taxes", savings.income_after_tax),
         ("Expenses", savings.living_expenses),
         ("Revenues after expenses", savings.after_expenses),
     )
-    body = "".join(
-        f"<tr><td>{escape(label)}</td><td>{fmt_money(column.total)}</td>"
-        f"<td>{fmt_money(column.average)}</td><td>{fmt_money(column.month)}</td></tr>"
-        for label, column in rows
-    )
-    body += (
-        f"<tr><td>Savings rate, excluding tax</td><td></td><td>{fmt_pct(savings.rate_excluding_tax_average)}</td>"
-        f"<td>{fmt_pct(savings.rate_excluding_tax_month)}</td></tr>"
-        f"<tr><td>Savings rate</td><td></td><td>{fmt_pct(savings.rate_average)}</td>"
-        f"<td>{fmt_pct(savings.rate_month)}</td></tr>"
-    )
-    return f"""
-<section class="table-wrap"><h2>Savings rate</h2>
-<table><thead><tr><th></th><th>Total</th><th>Average</th><th>{escape(report.period.folder)}</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    rows = [[label, fmt_money(c.total), fmt_money(c.average), fmt_money(c.month)] for label, c in columns]
+    rows.append(["Savings rate, excluding tax", "", fmt_pct(savings.rate_excluding_tax_average),
+                 fmt_pct(savings.rate_excluding_tax_month)])
+    rows.append(["Savings rate", "", fmt_pct(savings.rate_average), fmt_pct(savings.rate_month)])
+    return section("Savings rate", table(["", "Total", "Average", report.period.folder], rows, "lrrr"))
 
 
 def _contributions_table(report: Report) -> str:
-    body = "".join(
-        "<tr>"
-        f"<td>{escape(line.name)}</td><td>{fmt_money(line.amount)}</td><td>{fmt_money(line.limit)}</td>"
-        f"<td>{fmt_money(line.remaining)}</td><td>{fmt_pct(line.percent_of_limit)}</td></tr>"
+    rows = [
+        [line.name, fmt_money(line.amount), fmt_money(line.limit), fmt_money(line.remaining),
+         fmt_pct(line.percent_of_limit)]
         for line in report.contributions.lines
-    )
-    return f"""
-<section class="table-wrap"><h2>Contributions, {report.contributions.year}</h2>
-<table><thead><tr><th>Item</th><th>Amount</th><th>Limit</th><th>Remaining</th><th>Of limit</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    ]
+    return section(f"Contributions, {report.contributions.year}",
+                   table(["Item", "Amount", "Limit", "Remaining", "Of limit"], rows, "lrrrr"))
 
 
 def _performance_table(report: Report) -> str:
-    body = "".join(
-        "<tr>"
-        f"<td>{escape(row.commodity)}</td><td>{fmt_money(row.cost)}</td><td>{fmt_money(row.market)}</td>"
-        f"<td>{fmt_money(row.gain)}</td><td>{fmt_pct(row.allocation)}</td>"
-        f"<td>{'stale' if row.stale else row.price_date.isoformat() if row.price_date else 'no price'}</td></tr>"
+    rows = [
+        [row.commodity, fmt_money(row.cost), fmt_money(row.market), fmt_money(row.gain), fmt_pct(row.allocation),
+         "stale" if row.stale else row.price_date.isoformat() if row.price_date else "no price"]
         for row in report.performance.by_commodity
-    )
-    return f"""
-<section class="table-wrap"><h2>Performance by commodity</h2>
-<table><thead><tr><th>Symbol</th><th>Cost</th><th>Market</th><th>Gain</th><th>Allocation</th><th>Price</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    ]
+    return section("Performance by commodity",
+                   table(["Symbol", "Cost", "Market", "Gain", "Allocation", "Price"], rows, "lrrrrl"))
 
 
 def _loan_table(report: Report) -> str:
     if not report.loans:
         return ""
-    body = "".join(
-        "<tr>"
-        f"<td>{escape(loan.name)}</td><td>{fmt_money(loan.balance)}</td><td>{fmt_money(loan.interest_all)}</td>"
-        f"<td>{fmt_pct(loan.annual_rate)}</td><td>{fmt_money(loan.scheduled_payment)}</td>"
-        f"<td>{escape(loan.payoff_date.isoformat()) if loan.payoff_date else 'n/a'}</td></tr>"
+    rows = [
+        [loan.name, fmt_money(loan.balance), fmt_money(loan.interest_all), fmt_pct(loan.annual_rate),
+         fmt_money(loan.scheduled_payment), loan.payoff_date.isoformat() if loan.payoff_date else "n/a"]
         for loan in report.loans
-    )
-    return f"""
-<section class="table-wrap"><h2>Loans</h2>
-<table><thead><tr><th>Loan</th><th>Balance</th><th>Interest paid</th><th>Rate</th><th>Scheduled payment</th><th>Payoff</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    ]
+    return section("Loans", table(
+        ["Loan", "Balance", "Interest paid", "Rate", "Scheduled payment", "Payoff"], rows, "lrrrrl"))
 
 
 def _subscription_table(report: Report) -> str:
-    body = "".join(
-        "<tr>"
-        f"<td>{escape(row.payee)}</td><td>{escape(row.cadence)}</td><td>{row.count}</td>"
-        f"<td>{fmt_money(row.typical)}</td><td>{fmt_money(row.annualized)}</td></tr>"
+    rows = [
+        [row.payee, row.cadence, str(row.count), fmt_money(row.typical), fmt_money(row.annualized)]
         for row in report.subscriptions
-    )
-    return f"""
-<section class="table-wrap"><h2>Recurring charges</h2>
-<table><thead><tr><th>Payee</th><th>Cadence</th><th>Count</th><th>Typical</th><th>Annualized</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    ]
+    return section("Recurring charges",
+                   table(["Payee", "Cadence", "Count", "Typical", "Annualized"], rows, "llrrr"))
 
 
 def _tax_table(report: Report) -> str:
     tax = report.tax
-    rows = (
+    items = (
         ("Wages", tax.wages),
         ("Employer 401(k) match", tax.employer_match),
         ("Employer HSA", tax.employer_hsa),
@@ -279,37 +182,30 @@ def _tax_table(report: Report) -> str:
         ("State withholding", tax.state),
         ("City withholding", tax.city),
     )
-    body = "".join(f"<tr><td>{escape(label)}</td><td>{fmt_money(amount)}</td></tr>" for label, amount in rows)
-    return f"""
-<section class="table-wrap"><h2>Tax year {report.period.year}</h2>
-<table><thead><tr><th>Item</th><th>Year to date</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    rows = [[label, fmt_money(amount)] for label, amount in items]
+    return section(f"Tax year {report.period.year}", table(["Item", "Year to date"], rows, "lr"))
 
 
 def _reconciliation_table(report: Report) -> str:
     recon = report.reconciliation
     rows = []
-    for item in recon.uncleared:
-        rows.append(("Uncleared", item.date.isoformat(), item.payee, item.account, fmt_money(item.amount)))
-    for item in recon.pending:
-        rows.append(("Pending", item.date.isoformat(), item.payee, item.account, fmt_money(item.amount)))
-    for item in recon.adjustment:
-        rows.append(("Adjustment", "", "", item.account, fmt_money(item.amount)))
-    for item in recon.unknown:
-        rows.append(("Unknown", "", "", item.account, fmt_money(item.amount)))
-    for item in recon.payables:
-        rows.append(("Payable", "", "", item.account, fmt_money(item.amount)))
-    for item in recon.receivables:
-        rows.append(("Receivable", "", "", item.account, fmt_money(item.amount)))
-    body = "".join(
-        f"<tr><td>{escape(kind)}</td><td>{escape(when)}</td><td>{escape(payee)}</td>"
-        f"<td>{escape(account)}</td><td>{amount}</td></tr>"
-        for kind, when, payee, account, amount in rows
-    ) or "<tr><td colspan='5'>Nothing open.</td></tr>"
-    return f"""
-<section class="table-wrap"><h2>Reconciliation</h2>
-<table><thead><tr><th>Status</th><th>Date</th><th>Payee</th><th>Account</th><th>Amount</th></tr></thead>
-<tbody>{body}</tbody></table></section>"""
+    for kind, items in (("Uncleared", recon.uncleared), ("Pending", recon.pending)):
+        for item in items:
+            rows.append([kind, item.date.isoformat(), item.payee or "-", item.account, fmt_money(item.amount)])
+    for kind, items in (
+        ("Adjustment", recon.adjustment),
+        ("Unknown", recon.unknown),
+        ("Payable", recon.payables),
+        ("Receivable", recon.receivables),
+    ):
+        for item in items:
+            rows.append([kind, "", "", item.account, fmt_money(item.amount)])
+    return section(
+        "Reconciliation",
+        table(["Status", "Date", "Payee", "Account", "Amount"], rows, "llllr", sortable=True,
+              empty="Nothing open."),
+        "Click a header to sort. Counts by account are on the Open items page.",
+    )
 
 
 def _apply(figure: go.Figure) -> go.Figure:

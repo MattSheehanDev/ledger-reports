@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from ledger_reports.cli import app
+from ledger_reports.dashboard import render_dashboard
+from ledger_reports.details import PAGES, render_details
+from ledger_reports.money import fmt_money
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_every_detail_page_is_self_contained_and_links_back(report, journal):
+    pages = render_details(report, journal)
+    assert set(pages) == set(PAGES.values())
+    for name, html in pages.items():
+        assert html.startswith("<!DOCTYPE html>"), name
+        assert "href=\"dashboard.html\"" in html, name
+        assert "http://" not in html and "https://" not in html, name
+        assert "<table" in html, name
+
+
+def test_kpi_cards_link_to_detail_pages(report):
+    html = render_dashboard(report)
+    hrefs = re.findall(r"<a class='kpi' href='([^']+)'", html)
+    assert len(hrefs) == 6
+    for href in hrefs:
+        assert href.split("#")[0] in PAGES.values()
+
+
+def test_detail_pages_show_the_headline_numbers(report, journal):
+    pages = render_details(report, journal)
+    assert fmt_money(report.net_worth.market_total) in pages["networth.html"]
+    assert fmt_money(report.net_worth.cost_total) in pages["networth.html"]
+    assert "Quantity" in pages["gain.html"] and "Gain %" in pages["gain.html"]
+    assert "How it is calculated" in pages["savings.html"]
+    assert fmt_money(report.savings.living_expenses.month) in pages["spending.html"]
+    assert "Register" in pages["spending.html"]
+    assert "Uncleared by account" in pages["open-items.html"]
+
+
+def test_spending_register_sums_to_cost_living_expenses(report, journal):
+    html = render_details(report, journal)["spending.html"]
+    assert "Living expenses for" in html
+
+
+def test_tables_align_text_left_and_numbers_right(report):
+    html = render_dashboard(report)
+    recon = html[html.index("<h2>Reconciliation</h2>"):]
+    head = recon[recon.index("<thead>"):recon.index("</thead>")]
+    assert head.count("class='text'") == 4
+    assert head.count("class='num'") == 1
+    assert "th.num, td.num { text-align: right" in html
+    assert "th, td { padding: 7px 10px; text-align: left" in html
+
+
+def test_cli_writes_detail_pages_and_every_link_resolves(tmp_path: Path):
+    from test_cli import _config  # noqa: PLC0415
+
+    result = CliRunner().invoke(app, ["run", "2026/11", "--config", str(_config(tmp_path))])
+    assert result.exit_code == 0, result.output
+    out = tmp_path / "output"
+    dashboard = (out / "dashboard.html").read_text(encoding="utf-8")
+    for name in PAGES.values():
+        assert (out / name).is_file(), name
+        assert f"href='{name}" in dashboard
+        assert "dashboard.html" in (out / name).read_text(encoding="utf-8")

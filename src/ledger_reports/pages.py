@@ -1,0 +1,199 @@
+"""Shared styling and table helpers for the dashboard and its detail pages.
+
+Everything is static HTML with inline CSS and JS, so pages work from file://.
+Text columns are left-aligned and numeric columns right-aligned. Headers take
+the alignment of their column.
+"""
+
+from __future__ import annotations
+
+from html import escape
+
+CSS = """
+:root {
+  --ink: #1c2430;
+  --muted: #5c6570;
+  --paper: #f3efe6;
+  --card: #fffdf8;
+  --line: #e3d9c8;
+  --green: #0f6e56;
+  --clay: #9c3b2e;
+  --navy: #1f4e79;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Palatino, "Iowan Old Style", Georgia, serif;
+  line-height: 1.45;
+}
+main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
+header { border-bottom: 3px solid var(--green); padding-bottom: 16px; margin-bottom: 24px; }
+.eyebrow {
+  margin: 0;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--green);
+  font-family: "Segoe UI", sans-serif;
+}
+.back { display: inline-block; margin-bottom: 12px; color: var(--navy); font-family: "Segoe UI", sans-serif; font-size: 14px; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+h1 { margin: 4px 0 8px; font-weight: 600; font-size: 40px; }
+.sub { margin: 0; color: var(--muted); max-width: 70ch; }
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 24px 0; }
+.kpi {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--green);
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+a.kpi:hover, a.kpi:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(28, 36, 48, 0.14);
+  border-color: var(--green);
+  outline: none;
+}
+.kpi span { display: block; color: var(--muted); font-size: 13px; font-family: "Segoe UI", sans-serif; }
+.kpi strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-family: "Segoe UI", sans-serif;
+}
+.kpi .more { margin-top: 6px; color: var(--navy); font-size: 12px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card, .banner, table { background: var(--card); border: 1px solid var(--line); }
+.card { padding: 8px 8px 0; margin-top: 16px; }
+.card h2, section h2 { font-size: 18px; margin: 8px 12px; }
+section h2 { margin-left: 0; }
+.banner { margin: 16px 0; padding: 8px 16px 12px; border-left: 4px solid var(--clay); }
+.banner ul { margin: 0; padding-left: 18px; }
+section.table-wrap { margin-top: 22px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+th.num, td.num { text-align: right; white-space: nowrap; }
+th { font-family: "Segoe UI", sans-serif; font-weight: 600; color: var(--muted); }
+table.sortable th { cursor: pointer; user-select: none; }
+table.sortable th:hover { color: var(--ink); }
+table.sortable th.asc::after { content: " \\25B2"; font-size: 10px; }
+table.sortable th.desc::after { content: " \\25BC"; font-size: 10px; }
+tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+tr.group td { background: #f6f0e3; font-weight: 600; }
+td.neg, .neg { color: var(--clay); }
+.note { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+.calc { background: var(--card); border: 1px solid var(--line); padding: 4px 16px 12px; margin-top: 16px; }
+.calc code { font-family: Menlo, monospace; font-size: 13px; }
+.links { font-family: "Segoe UI", sans-serif; font-size: 14px; }
+footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) {
+  .grid, .kpis { grid-template-columns: 1fr 1fr; }
+  h1 { font-size: 32px; }
+}
+@media (max-width: 640px) {
+  .kpis { grid-template-columns: 1fr; }
+}
+"""
+
+SORT_JS = """
+document.querySelectorAll('table.sortable').forEach(function (table) {
+  var heads = table.tHead ? table.tHead.rows[0].cells : [];
+  Array.prototype.forEach.call(heads, function (th, col) {
+    th.addEventListener('click', function () {
+      var dir = th.classList.contains('asc') ? -1 : 1;
+      Array.prototype.forEach.call(heads, function (h) { h.classList.remove('asc', 'desc'); });
+      th.classList.add(dir === 1 ? 'asc' : 'desc');
+      var body = table.tBodies[0];
+      var rows = Array.prototype.slice.call(body.rows).filter(function (r) { return r.cells.length > col; });
+      var key = function (r) {
+        var c = r.cells[col];
+        var v = c.getAttribute('data-sort');
+        if (v === null) v = c.textContent.trim();
+        var n = parseFloat(v.replace(/[$,%\\s]/g, ''));
+        return isNaN(n) || /[A-Za-z]/.test(v.replace(/[$,%\\s]/g, '')) ? v.toLowerCase() : n;
+      };
+      rows.sort(function (a, b) {
+        var x = key(a), y = key(b);
+        if (typeof x === typeof y) return (x < y ? -1 : x > y ? 1 : 0) * dir;
+        return (typeof x === 'number' ? -1 : 1) * dir;
+      });
+      rows.forEach(function (r) { body.appendChild(r); });
+    });
+  });
+});
+"""
+
+
+def table(
+    headers: list[str],
+    rows: list[list[str]],
+    aligns: str,
+    *,
+    sortable: bool = False,
+    empty: str = "Nothing to show.",
+    row_classes: list[str] | None = None,
+) -> str:
+    """Render a table. ``aligns`` has one letter per column: l for text, r for numbers.
+
+    Cells are plain text and are escaped here. A cell may be ``(text, sort_key)``.
+    """
+    head = "".join(
+        f"<th class='{'num' if a == 'r' else 'text'}'>{escape(h)}</th>" for h, a in zip(headers, aligns, strict=True)
+    )
+    body = []
+    for index, row in enumerate(rows):
+        cls = f" class='{row_classes[index]}'" if row_classes and row_classes[index] else ""
+        cells = []
+        for cell, a in zip(row, aligns, strict=True):
+            sort_attr = ""
+            if isinstance(cell, tuple):
+                cell, key = cell
+                sort_attr = f" data-sort='{escape(str(key))}'"
+            text = str(cell)
+            negative = a == "r" and text.startswith("-")
+            classes = ("num" if a == "r" else "text") + (" neg" if negative else "")
+            cells.append(f"<td class='{classes}'{sort_attr}>{escape(text)}</td>")
+        body.append(f"<tr{cls}>{''.join(cells)}</tr>")
+    if not body:
+        body.append(f"<tr><td colspan='{len(headers)}'>{escape(empty)}</td></tr>")
+    klass = " class='sortable'" if sortable else ""
+    return f"<table{klass}><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+
+
+def section(title: str, inner: str, note: str = "", anchor: str = "") -> str:
+    ident = f" id='{escape(anchor)}'" if anchor else ""
+    extra = f"<p class='note'>{escape(note)}</p>" if note else ""
+    return f"<section class='table-wrap'{ident}><h2>{escape(title)}</h2>{extra}{inner}</section>"
+
+
+def detail_page(title: str, period_label: str, intro: str, body: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)} — {escape(period_label)}</title>
+<style>{CSS}</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="back" href="dashboard.html">&larr; Back to dashboard</a>
+  <p class="eyebrow">{escape(period_label)}</p>
+  <h1>{escape(title)}</h1>
+  <p class="sub">{escape(intro)}</p>
+</header>
+{body}
+<footer>Generated locally. This file is gitignored and should not be committed or published.</footer>
+</main>
+<script>{SORT_JS}</script>
+</body>
+</html>
+"""

@@ -9,6 +9,7 @@ import typer
 from ledger_reports import __version__
 from ledger_reports.config import ConfigError, find_config, load_config
 from ledger_reports.dashboard import render_dashboard
+from ledger_reports.details import render_details
 from ledger_reports.dates import MonthError, parse_month
 from ledger_reports.ledger import LedgerError, load_journal
 from ledger_reports.reports import build_report
@@ -42,7 +43,7 @@ def _prepare(config_path: Path | None, month: str | None):
             typer.secho(str(exc), fg=typer.colors.RED, err=True)
             raise typer.Exit(code=2) from exc
     report = build_report(journal, config, year, month_number)
-    return config, report
+    return config, report, journal
 
 
 def _write_text(config, report) -> Path:
@@ -54,10 +55,12 @@ def _write_text(config, report) -> Path:
     return folder
 
 
-def _write_dashboard(config, report) -> Path:
+def _write_dashboard(config, report, journal) -> Path:
     config.output_dir.mkdir(parents=True, exist_ok=True)
     destination = config.output_dir / "dashboard.html"
     destination.write_text(render_dashboard(report), encoding="utf-8")
+    for name, page in render_details(report, journal).items():
+        (config.output_dir / name).write_text(page, encoding="utf-8")
     return destination
 
 
@@ -74,11 +77,11 @@ def run(
     dashboard: bool = typer.Option(True, "--dashboard/--no-dashboard", help="Also write the HTML dashboard."),
 ) -> None:
     """Write text reports for one month, and the dashboard unless disabled."""
-    loaded, report = _prepare(config, month)
+    loaded, report, journal = _prepare(config, month)
     folder = _write_text(loaded, report)
     typer.echo(f"Wrote text reports to {folder}")
     if dashboard:
-        html = _write_dashboard(loaded, report)
+        html = _write_dashboard(loaded, report, journal)
         typer.echo(f"Wrote {html}")
     if stdout:
         for name, body in render_reports(report).items():
@@ -92,8 +95,8 @@ def dashboard(
     config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
 ) -> None:
     """Write the self-contained HTML dashboard."""
-    loaded, report = _prepare(config, month)
-    html = _write_dashboard(loaded, report)
+    loaded, report, journal = _prepare(config, month)
+    html = _write_dashboard(loaded, report, journal)
     typer.echo(f"Wrote {html} for {report.period.label}")
 
 
