@@ -11,6 +11,7 @@ Account filters follow the original shell scripts:
 
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -952,14 +953,27 @@ def _one_loan(journal: Journal, spec: LoanSpec, period: Period) -> LoanReport:
     payments_left = _months_after(anchor, spec.maturity) if owed > 0 else 0
     # Date the payment schedule from the last actual activity so a mid-month
     # report does not skip the current month's still-upcoming payment and
-    # push the payoff out by a month. Re-date any point that would fall
-    # before the report date, then start the series at the current balance.
+    # push the payoff out by a month. Start the series at the current
+    # balance, and never plot two balances on the same day (re-dating an
+    # upcoming payment onto period.now caused a vertical hook).
     payment, remaining_interest, raw = _amortize(owed, spec.annual_rate, payments_left, anchor)
     projection: list[tuple[date, Decimal]] = []
+    history = _collapse_dates(_loan_history(journal, spec, period, through=anchor))
+    # Meet the projection at the last actual month-end, not at period.now
+    # when that would add a same-balance point a month later and a hook.
+    if history:
+        join_date, _ = history[-1]
+        join_balance = money(owed)
+        history = history[:-1] + [(join_date, join_balance)]
+    else:
+        join_date, join_balance = period.now, money(owed)
     if owed > 0:
-        projection.append((period.now, money(owed)))
-        projection.extend((max(when, period.now), remaining) for when, remaining in raw)
-    history = _loan_history(journal, spec, period)
+        # Space future payments one month apart so a 1-day step (Nov 30 to
+        # Dec 1) cannot appear as a vertical drop on a multi-year axis.
+        projection.append((join_date, join_balance))
+        for index, (_, remaining) in enumerate(raw, start=1):
+            projection.append((_month_end_after(join_date, index), remaining))
+    projection = _collapse_dates(projection)
     payoff = projection[-1][0] if projection else None
     if payoff is not None and (payoff.year, payoff.month) == (spec.maturity.year, spec.maturity.month):
         payoff = spec.maturity
@@ -982,8 +996,31 @@ def _one_loan(journal: Journal, spec: LoanSpec, period: Period) -> LoanReport:
     )
 
 
-def _loan_history(journal: Journal, spec: LoanSpec, period: Period) -> list[tuple[date, Decimal]]:
-    """Month-end ledger balances from the first posting through the report date."""
+
+
+def _month_end_after(start: date, count: int) -> date:
+    """The last day of the month ``count`` months after ``start``'s month."""
+    index = start.month - 1 + count
+    year = start.year + index // 12
+    month = index % 12 + 1
+    return date(year, month, calendar.monthrange(year, month)[1])
+
+
+def _collapse_dates(points: list[tuple[date, Decimal]]) -> list[tuple[date, Decimal]]:
+    """Keep one balance per date, the last (end-of-day) value, in date order."""
+    by_date: dict[date, Decimal] = {}
+    for when, amount in points:
+        by_date[when] = amount
+    return sorted(by_date.items())
+
+
+def _loan_history(journal: Journal, spec: LoanSpec, period: Period, through: date) -> list[tuple[date, Decimal]]:
+    """Month-end ledger balances from the first posting through ``through``.
+
+    ``through`` is the last loan activity (or the report date). Ending at the
+    report month-end when no payment has posted yet would add a flat segment
+    and a hook at the join with the projection.
+    """
     prefix = spec.liability_account
     started: date | None = None
     for posting in journal.postings:
@@ -995,7 +1032,7 @@ def _loan_history(journal: Journal, spec: LoanSpec, period: Period) -> list[tupl
     if started is None:
         return []
     points: list[tuple[date, Decimal]] = []
-    for month in month_ends_through(started, period.now):
+    for month in month_ends_through(started, through):
         points.append((month.now, money(-_account_balance(journal, month.end, prefix))))
     return points
 

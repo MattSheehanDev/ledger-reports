@@ -115,13 +115,28 @@ def test_loan_payoff_matches_the_fixture_schedule(report):
     assert loan.recent_payoff_date is not None
 
 
+def test_loan_history_meets_the_projection_without_duplicate_dates(report, journal, config):
+    """The actual line ends at the same point the projection begins."""
+    for year, month in ((2026, 11), (2026, 12)):
+        built = report if month == 11 else build_report(journal, config, year, month)
+        loan = built.loans[0]
+        assert loan.history[-1] == loan.projection[0]
+        hist_dates = [when for when, _ in loan.history]
+        proj_dates = [when for when, _ in loan.projection]
+        assert len(hist_dates) == len(set(hist_dates))
+        assert len(proj_dates) == len(set(proj_dates))
+        assert (loan.projection[1][0] - loan.projection[0][0]).days >= 28
+
+
 def test_loan_schedule_holds_steady_until_the_next_payment(journal, config, report):
     """December has the same balance and payment as November until a payment posts."""
     later = build_report(journal, config, 2026, 12)
     assert later.loans[0].payments_left == report.loans[0].payments_left
     assert money(later.loans[0].scheduled_payment) == money(report.loans[0].scheduled_payment)
     assert money(later.loans[0].balance) == money(report.loans[0].balance)
-    assert later.loans[0].projection[0][0] == date(2026, 12, 31)
+    assert later.loans[0].projection[0][0] == date(2026, 11, 30)
+    assert later.loans[0].history[-1] == later.loans[0].projection[0]
+    assert later.loans[0].history[-1] == report.loans[0].history[-1]
     assert later.loans[0].payoff_date == report.loans[0].payoff_date
 
 
