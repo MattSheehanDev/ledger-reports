@@ -12,8 +12,8 @@ def D(value: object) -> Decimal:
     return Decimal(str(value).replace(",", "").replace("$", ""))
 
 
-def money(value: Decimal) -> Decimal:
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+def money(value: object) -> Decimal:
+    return D(value).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def fmt_money(value: Decimal | None) -> str:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -68,3 +69,11 @@ def test_cli_writes_detail_pages_and_every_link_resolves(tmp_path: Path):
         assert (out / name).is_file(), name
         assert f"href='{name}" in dashboard
         assert "dashboard.html" in (out / name).read_text(encoding="utf-8")
+
+
+def test_dashboard_renders_when_a_month_has_no_income(report):
+    """December-style snapshot: a month with no revenue has a None savings rate."""
+    points = list(report.trend)
+    points[-1] = replace(points[-1], savings_rate=None)
+    html = render_dashboard(replace(report, trend=points))
+    assert "plotly" in html.lower()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from html import escape
 
 import plotly.graph_objects as go
@@ -250,7 +251,7 @@ def _trend_chart(report: Report) -> go.Figure:
     figure.add_trace(
         go.Scatter(
             x=labels,
-            y=[float(money((point.savings_rate or 0) * 100)) for point in report.trend],
+            y=[float(money((point.savings_rate if point.savings_rate is not None else Decimal(0)) * 100)) for point in report.trend],
             name="Savings rate %",
             mode="lines+markers",
             line={"color": "#1f4e79"},
