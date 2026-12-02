@@ -87,7 +87,7 @@ Text files for a month land in `output/FY<year>/<Month>/`. The dashboard is `out
 - Loan payoff. Each `[[loans]]` entry supplies the liability account, the interest account, the annual rate, and the maturity. The report shows the remaining balance, interest paid, the payment that finishes on the maturity date, and the payoff if the latest payment keeps up.
 - Trailing 12-month spending by top-level expense category
 - Subscriptions and other recurring charges, detected from a payee and amount that repeat
-- Reconciliation: uncleared and pending postings, balances in `Equity:Adjustment`, unknown or uncategorized accounts, leftover payables and receivables, and commodities with no recent price
+- Reconciliation: uncleared and pending postings, balances in `Equity:Adjustment`, unknown or uncategorized accounts, leftover payables and receivables, and commodities with no recent price. Payable and receivable names match a whole account segment, by default `Payable`, `Payables`, `Accounts Payable`, `Receivable`, `Receivables`, and `Accounts Receivable`. Override them with `[reconciliation]` in the config.
 - Tax-year income: wages, dividends, capital gains, employer retirement and HSA amounts, and federal, state, and city withholding
 
 Budget versus actual is not reported. The journal has no budgets.

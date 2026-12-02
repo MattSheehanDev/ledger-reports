@@ -62,6 +62,14 @@ commodity SUB
     Expenses:Food:Coffee  $3.00
     Assets:Bank:Checking  $-3.00
 
+2024/03/01 * Example Power
+    Expenses:Bills:Example Power  $75.00
+    Liabilities:Accounts Payable:Example Power  $-75.00
+
+2024/03/02 * Example Client
+    Assets:Accounts Receivable:Example Client  $80.00
+    Revenues:Example Work  $-80.00
+
 2025/01/01 * Northwind Apartments
     Expenses:Housing:Rent  $1500.00
     Assets:Bank:Checking  $-1500.00

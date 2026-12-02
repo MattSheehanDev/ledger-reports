@@ -43,3 +43,9 @@ liability_account = "Liabilities:Car Loan"
 interest_account = "Expenses:Auto:Interest"
 annual_rate = 0.0654
 maturity = "2031-08-15"
+
+# Segments (the text between colons) that count as open payables or receivables.
+# Omit this table to use these same defaults. Names are matched case-insensitively.
+[reconciliation]
+payable_accounts = ["Payable", "Payables", "Accounts Payable"]
+receivable_accounts = ["Receivable", "Receivables", "Accounts Receivable"]

@@ -339,6 +339,18 @@ def build() -> tuple[str, str]:
     payable.dollars_posting("Liabilities:Payables:City Services", Decimal("-60.00"))
     transactions.append(payable)
 
+    # Dated in 2024 so they stay out of the 2026 tax, savings, and trailing-spend
+    # figures, while still open on the November 2026 reconciliation.
+    power = Txn(date(2024, 3, 1), "Example Power")
+    power.dollars_posting("Expenses:Bills:Example Power", Decimal("75.00"))
+    power.dollars_posting("Liabilities:Accounts Payable:Example Power", Decimal("-75.00"))
+    transactions.append(power)
+
+    client = Txn(date(2024, 3, 2), "Example Client")
+    client.dollars_posting("Assets:Accounts Receivable:Example Client", Decimal("80.00"))
+    client.dollars_posting("Revenues:Example Work", Decimal("-80.00"))
+    transactions.append(client)
+
     bike = Txn(date(2026, 5, 20), "Bike Shop")
     bike.dollars_posting("Expenses:Leisure:Bike", Decimal("250.00"))
     bike.residual()

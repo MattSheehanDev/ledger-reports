@@ -375,7 +375,7 @@ def build_report(journal: Journal, config: Config, year: int, month: int) -> Rep
         loans=_loans(journal, config, period),
         spending=_spending(journal, period),
         subscriptions=_subscriptions(journal, period.now),
-        reconciliation=_reconciliation(journal, period.end),
+        reconciliation=_reconciliation(journal, period.end, config),
         tax=_tax_summary(journal, year_begin, period.end),
         warnings=warnings,
     )
@@ -1097,7 +1097,13 @@ def _cadence(dates: list[date]) -> tuple[str, Decimal] | None:
     return None
 
 
-def _reconciliation(journal: Journal, end: date) -> ReconciliationReport:
+def account_has_segment(account: str, names: tuple[str, ...]) -> bool:
+    """True when any colon-separated account segment equals one of ``names``."""
+    segments = {part.strip().casefold() for part in account.split(":") if part.strip()}
+    return any(name.strip().casefold() in segments for name in names)
+
+
+def _reconciliation(journal: Journal, end: date, config: Config) -> ReconciliationReport:
     uncleared = []
     pending = []
     for posting in _real(journal, None, end):
@@ -1118,8 +1124,12 @@ def _reconciliation(journal: Journal, end: date) -> ReconciliationReport:
             end,
             lambda account: "unknown" in account.casefold() or "uncategorized" in account.casefold(),
         ),
-        payables=_nonzero_balances(journal, end, lambda account: "payables" in account.casefold()),
-        receivables=_nonzero_balances(journal, end, lambda account: "receivables" in account.casefold()),
+        payables=_nonzero_balances(
+            journal, end, lambda account: account_has_segment(account, config.payable_accounts)
+        ),
+        receivables=_nonzero_balances(
+            journal, end, lambda account: account_has_segment(account, config.receivable_accounts)
+        ),
     )
 
 
