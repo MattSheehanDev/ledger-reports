@@ -176,3 +176,49 @@ def test_loan_chart_draws_a_named_trace_for_each_loan(report):
     assert any("Car loan" in name for name in names)
     assert any("Second loan" in name for name in names)
     assert sum(1 for trace in figure.data if trace.line.dash == "dash") == 2
+
+
+def test_aligned_dual_axis_matches_zero_fractions_and_uses_clean_steps():
+    from ledger_reports.dashboard import _dollar_step, _zero_fraction, aligned_dual_axis
+
+    assert _dollar_step(28400) == 50000
+    assert _dollar_step(10000) == 10000
+    assert _dollar_step(12000) == 20000
+
+    left, right = aligned_dual_axis([0, 50000, 52620], [-111.6, -4.4, 63.5, 51.5])
+    assert abs(_zero_fraction(*left.range) - _zero_fraction(*right.range)) < 1e-9
+    assert 0 in left.ticks and 0 in right.ticks
+    assert len(left.ticks) == len(right.ticks)
+    assert any(step in (5, 10, 20, 25, 50, 100) for step in (right.step,))
+    assert all(abs(tick % right.step) < 1e-9 for tick in right.ticks)
+    assert min(right.ticks) <= -111.6 <= max(right.ticks)
+    assert min(left.ticks) <= 0 <= 52620 <= max(left.ticks)
+    # A range with no negative rates keeps both zeros at the bottom.
+    left_pos, right_pos = aligned_dual_axis([100, 200], [10, 40])
+    assert abs(left_pos.minimum) < 1e-9 and abs(right_pos.minimum) < 1e-9
+    assert abs(_zero_fraction(*left_pos.range) - _zero_fraction(*right_pos.range)) < 1e-9
+
+
+def test_trend_chart_aligns_zeros_omits_missing_rates_and_uses_percent_ticks(report):
+    from ledger_reports.dashboard import _trend_chart, _zero_fraction, aligned_dual_axis
+
+    figure = _trend_chart(report)
+    left = figure.layout.yaxis
+    right = figure.layout.yaxis2
+    assert abs(_zero_fraction(left.range[0], left.range[1]) - _zero_fraction(right.range[0], right.range[1])) < 1e-9
+    assert 0 in list(right.tickvals)
+    assert all(str(label).endswith("%") for label in right.ticktext)
+    assert all((tick / 5) == int(tick / 5) for tick in right.tickvals)
+    left_axis, right_axis = aligned_dual_axis(
+        [float(point.income) for point in report.trend] + [float(point.living) for point in report.trend],
+        [float(point.savings_rate * 100) for point in report.trend if point.savings_rate is not None],
+    )
+    assert list(left.range) == list(left_axis.range)
+    assert list(right.tickvals) == list(right_axis.ticks)
+
+    missing = replace(report.trend[-1], savings_rate=None)
+    gapped = _trend_chart(replace(report, trend=[*report.trend[:-1], missing]))
+    rates = list(gapped.data[2].y)
+    assert rates[-1] is None
+    assert all(value is None or value != 0 or report.trend[index].savings_rate == 0
+               for index, value in enumerate(rates[:-1]))

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from html import escape
@@ -271,28 +273,194 @@ def _net_worth_series_chart(report: Report) -> go.Figure:
     return _apply(figure, height=400, margin={"l": 80, "r": 32, "t": 24, "b": 56})
 
 
+@dataclass(frozen=True)
+class AxisTicks:
+    minimum: float
+    maximum: float
+    step: float
+    ticks: tuple[float, ...]
+
+    @property
+    def range(self) -> tuple[float, float]:
+        return (self.minimum, self.maximum)
+
+
+def _zero_fraction(minimum: float, maximum: float) -> float:
+    span = maximum - minimum
+    if abs(span) < 1e-12:
+        return 0.0
+    return (-minimum) / span
+
+
+def _dollar_step(minimum: float) -> float:
+    """Smallest 1-2-2.5-5 step at a power of ten that is at least ``minimum``."""
+    if minimum <= 0:
+        return 1.0
+    exponent = math.floor(math.log10(minimum))
+    base = 10 ** exponent
+    for multiplier in (1.0, 2.0, 2.5, 5.0, 10.0):
+        step = multiplier * base
+        if step + 1e-9 >= minimum:
+            return step
+    return 10.0 * base
+
+
+def _choose_step(low: float, high: float, steps: tuple[float, ...], *, max_ticks: int = 7) -> tuple[float, float, float]:
+    """Return ``(step, snapped_low, snapped_high)`` with a clean step and at most ``max_ticks``."""
+    chosen: tuple[float, float, float] | None = None
+    for step in steps:
+        snapped_low = math.floor(low / step + 1e-12) * step
+        snapped_high = math.ceil(high / step - 1e-12) * step
+        count = int(round((snapped_high - snapped_low) / step)) + 1
+        if 2 <= count <= max_ticks:
+            chosen = (step, snapped_low, snapped_high)
+            break
+    if chosen is None:
+        step = steps[-1]
+        chosen = (step, math.floor(low / step) * step, math.ceil(high / step) * step)
+    return chosen
+
+
+def _tick_values(low: float, high: float, step: float) -> tuple[float, ...]:
+    count = int(round((high - low) / step))
+    return tuple(low + i * step for i in range(count + 1))
+
+
+def _padded_extent(values: list[float], pad: float) -> tuple[float, float]:
+    if not values:
+        return 0.0, 1.0
+    low = min(0.0, min(values))
+    high = max(0.0, max(values))
+    if low < 0:
+        low *= pad
+    if high > 0:
+        high *= pad
+    if low == 0 and high == 0:
+        high = 1.0
+    return low, high
+
+
+def aligned_dual_axis(
+    left: list[float],
+    right: list[float],
+    *,
+    pad: float = 1.08,
+) -> tuple[AxisTicks, AxisTicks]:
+    """Ranges and ticks for a dual-axis chart whose zeros sit on the same line.
+
+    The side with less room below zero is expanded so ``-min / (max - min)``
+    matches. Percent ticks use 5/10/25/50; dollar ticks use 1-2-2.5-5 steps.
+    Both axes share the same tick count so gridlines can coincide.
+    """
+    left_low, left_high = _padded_extent(left, pad)
+    right_low, right_high = _padded_extent(right, pad)
+
+    left_pos, left_neg = max(left_high, 0.0), max(-left_low, 0.0)
+    right_pos, right_neg = max(right_high, 0.0), max(-right_low, 0.0)
+    left_pos = left_pos or 1.0
+    right_pos = right_pos or 1.0
+    if left_pos * right_neg > right_pos * left_neg + 1e-12:
+        left_neg = left_pos * right_neg / right_pos
+    elif right_pos * left_neg > left_pos * right_neg + 1e-12:
+        right_neg = right_pos * left_neg / left_pos
+    left_low, left_high = -left_neg, left_pos
+    right_low, right_high = -right_neg, right_pos
+
+    right_step, right_low, right_high = _choose_step(
+        right_low, right_high, (5, 10, 20, 25, 50, 100)
+    )
+    below = int(round(-right_low / right_step))
+    above = int(round(right_high / right_step))
+    if below == 0 and above == 0:
+        above = 1
+        right_high = right_step
+    needed = 0.0
+    data_left_low, data_left_high = _padded_extent(left, pad)
+    if above:
+        needed = max(needed, data_left_high / above)
+    if below and data_left_low < 0:
+        needed = max(needed, -data_left_low / below)
+    left_step = _dollar_step(needed or 1.0)
+    left_low = -below * left_step
+    left_high = above * left_step
+    return (
+        AxisTicks(left_low, left_high, left_step, _tick_values(left_low, left_high, left_step)),
+        AxisTicks(right_low, right_high, right_step, _tick_values(right_low, right_high, right_step)),
+    )
+
+
+def _format_dollar_tick(value: float) -> str:
+    if abs(value) < 1e-9:
+        return "$0"
+    sign = "-" if value < 0 else ""
+    amount = abs(value)
+    if amount >= 1_000_000 and abs(amount % 1_000_000) < 1e-6:
+        return f"{sign}${amount / 1_000_000:.0f}M"
+    if amount >= 1000:
+        scaled = amount / 1000
+        body = f"{scaled:.0f}" if abs(scaled - round(scaled)) < 1e-6 else f"{scaled:g}"
+        return f"{sign}${body}k"
+    return f"{sign}${amount:g}"
+
+
 def _trend_chart(report: Report) -> go.Figure:
     figure = make_subplots(specs=[[{"secondary_y": True}]])
     labels = [point.end.strftime("%b %Y") for point in report.trend]
-    figure.add_trace(go.Bar(x=labels, y=[float(money(point.income)) for point in report.trend], name="Income", marker_color="#0f6e56"), secondary_y=False)
-    figure.add_trace(go.Bar(x=labels, y=[float(money(point.living)) for point in report.trend], name="Spending", marker_color="#9c3b2e"), secondary_y=False)
+    income = [float(money(point.income)) for point in report.trend]
+    spending = [float(money(point.living)) for point in report.trend]
+    # A missing savings rate (no income) is a gap, not a 0% point.
+    rates = [
+        None if point.savings_rate is None else float(point.savings_rate * 100)
+        for point in report.trend
+    ]
+    left, right = aligned_dual_axis(income + spending, [rate for rate in rates if rate is not None])
+    figure.add_trace(go.Bar(x=labels, y=income, name="Income", marker_color="#0f6e56"), secondary_y=False)
+    figure.add_trace(go.Bar(x=labels, y=spending, name="Spending", marker_color="#9c3b2e"), secondary_y=False)
     figure.add_trace(
         go.Scatter(
             x=labels,
-            y=[float(money((point.savings_rate if point.savings_rate is not None else Decimal(0)) * 100)) for point in report.trend],
-            name="Savings rate %",
+            y=rates,
+            name="Savings rate",
             mode="lines+markers",
             line={"color": "#1f4e79"},
+            connectgaps=False,
+            hovertemplate="%{x}: %{y:.1f}%<extra>Savings rate</extra>",
         ),
         secondary_y=True,
     )
     figure.update_xaxes(tickangle=-40, automargin=True)
-    figure.update_yaxes(title="Dollars", gridcolor="#e3d9c8", secondary_y=False, automargin=True)
-    figure.update_yaxes(title="Savings %", secondary_y=True, showgrid=False, rangemode="tozero", automargin=True)
+    figure.update_yaxes(
+        title="Dollars",
+        range=list(left.range),
+        tickmode="array",
+        tickvals=list(left.ticks),
+        ticktext=[_format_dollar_tick(value) for value in left.ticks],
+        gridcolor="#e3d9c8",
+        zeroline=True,
+        zerolinecolor="#8a8172",
+        zerolinewidth=1.4,
+        secondary_y=False,
+        automargin=True,
+        fixedrange=True,
+    )
+    figure.update_yaxes(
+        title="Savings rate",
+        range=list(right.range),
+        tickmode="array",
+        tickvals=list(right.ticks),
+        ticktext=[f"{int(value) if float(value) == int(value) else value}%" for value in right.ticks],
+        showgrid=False,
+        zeroline=True,
+        zerolinecolor="#8a8172",
+        zerolinewidth=1.4,
+        secondary_y=True,
+        automargin=True,
+        fixedrange=True,
+    )
     _apply(
         figure,
         height=420,
-        margin={"l": 72, "r": 64, "t": 56, "b": 96},
+        margin={"l": 72, "r": 72, "t": 56, "b": 96},
         axes=False,
     )
     figure.update_layout(
