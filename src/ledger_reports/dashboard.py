@@ -25,25 +25,15 @@ def render_dashboard(report: Report) -> str:
         _contribution_chart(report),
         _loan_chart(report),
     ]
-    rendered = [
-        pio.to_html(
-            figure,
-            include_plotlyjs=(index == 0),
-            full_html=False,
-            config={"displayModeBar": False, "responsive": True},
-        )
-        for index, figure in enumerate(figures)
-        if figure is not None
-    ]
     # The loan chart is optional. Keep placeholders aligned with the figures that exist.
     charts = []
-    cursor = 0
+    include_js = True
     for figure in figures:
         if figure is None:
             charts.append("")
-        else:
-            charts.append(rendered[cursor])
-            cursor += 1
+            continue
+        charts.append(_embed(figure, include_plotlyjs=include_js))
+        include_js = False
     issues = issue_count(report)
     warnings = "".join(f"<li>{escape(item)}</li>" for item in report.warnings)
     warning_block = f"<section class='banner'><h2>Price warnings</h2><ul>{warnings}</ul></section>" if warnings else ""
@@ -211,15 +201,44 @@ def _reconciliation_table(report: Report) -> str:
     )
 
 
-def _apply(figure: go.Figure) -> go.Figure:
+def _embed(figure: go.Figure, include_plotlyjs: bool) -> str:
+    """Wrap a figure in a sized container so Plotly cannot collapse to height 100%."""
+    height = int(figure.layout.height)
+    snippet = pio.to_html(
+        figure,
+        include_plotlyjs=include_plotlyjs,
+        full_html=False,
+        config={"displayModeBar": False, "responsive": True},
+        default_width="100%",
+        default_height=f"{height}px",
+    )
+    snippet = snippet.replace(
+        'style="height:100%; width:100%;"',
+        f'style="height:{height}px; width:100%;"',
+        1,
+    )
+    return f"<div class='chart' style='height:{height}px'>{snippet}</div>"
+
+
+def _bar_height(count: int, *, row: int = 32, pad: int = 110, minimum: int = 360) -> int:
+    """Tall enough for one horizontal bar per category, with room for axes."""
+    return max(minimum, row * max(count, 1) + pad)
+
+
+def _apply(figure: go.Figure, height: int = 400, margin: dict | None = None, *, axes: bool = True) -> go.Figure:
     figure.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font={"family": "Palatino, Georgia, serif", "color": "#1c2430", "size": 13},
-        margin={"l": 16, "r": 16, "t": 10, "b": 10},
+        margin=margin or {"l": 72, "r": 48, "t": 32, "b": 64},
         colorway=["#0f6e56", "#9c3b2e", "#1f4e79", "#c4a35a", "#5c4d7a", "#3d6b4f"],
-        legend={"orientation": "h", "y": -0.2},
+        legend={"orientation": "h", "y": 1.12, "x": 0, "xanchor": "left"},
+        height=height,
+        autosize=True,
     )
+    if axes:
+        figure.update_xaxes(automargin=True)
+        figure.update_yaxes(automargin=True)
     return figure
 
 
@@ -242,7 +261,7 @@ def _net_worth_series_chart(report: Report) -> go.Figure:
         )
     )
     figure.update_yaxes(title="Dollars", gridcolor="#e3d9c8")
-    return _apply(figure)
+    return _apply(figure, height=400, margin={"l": 80, "r": 32, "t": 24, "b": 56})
 
 
 def _trend_chart(report: Report) -> go.Figure:
@@ -260,15 +279,18 @@ def _trend_chart(report: Report) -> go.Figure:
         ),
         secondary_y=True,
     )
-    figure.update_xaxes(tickangle=-40)
-    figure.update_yaxes(title="Dollars", gridcolor="#e3d9c8", secondary_y=False)
-    figure.update_yaxes(title="Savings %", secondary_y=True, showgrid=False, rangemode="tozero")
-    _apply(figure)
+    figure.update_xaxes(tickangle=-40, automargin=True)
+    figure.update_yaxes(title="Dollars", gridcolor="#e3d9c8", secondary_y=False, automargin=True)
+    figure.update_yaxes(title="Savings %", secondary_y=True, showgrid=False, rangemode="tozero", automargin=True)
+    _apply(
+        figure,
+        height=420,
+        margin={"l": 72, "r": 64, "t": 56, "b": 96},
+        axes=False,
+    )
     figure.update_layout(
         barmode="group",
-        height=420,
-        margin={"l": 56, "r": 56, "t": 48, "b": 90},
-        legend={"orientation": "h", "y": 1.16},
+        legend={"orientation": "h", "y": 1.16, "x": 0, "xanchor": "left"},
     )
     return figure
 
@@ -284,22 +306,59 @@ def _spending_chart(report: Report) -> go.Figure:
             showlegend=False,
         )
     )
-    figure.update_xaxes(gridcolor="#e3d9c8")
-    return _apply(figure)
+    figure.update_xaxes(title="Dollars", gridcolor="#e3d9c8")
+    return _apply(figure, height=_bar_height(len(rows)), margin={"l": 120, "r": 32, "t": 16, "b": 56})
+
+
+OTHER_SLICE = Decimal("0.02")
+
+
+def _allocation_slices(report: Report) -> tuple[list[str], list[float]]:
+    """Group holdings under 2% of the portfolio into a single Other slice."""
+    rows = [row for row in report.performance.by_commodity if row.market]
+    total = sum((row.market or Decimal(0) for row in rows), Decimal(0))
+    named: list[tuple[str, Decimal]] = []
+    other = Decimal(0)
+    for row in sorted(rows, key=lambda item: -(item.market or Decimal(0))):
+        value = row.market or Decimal(0)
+        share = (value / total) if total else Decimal(0)
+        if share < OTHER_SLICE:
+            other += value
+        else:
+            named.append((row.commodity, value))
+    labels = [name for name, _ in named]
+    values = [float(money(value)) for _, value in named]
+    if other:
+        labels.append("Other")
+        values.append(float(money(other)))
+    return labels, values
 
 
 def _allocation_chart(report: Report) -> go.Figure:
-    rows = [row for row in report.performance.by_commodity if row.market]
+    labels, values = _allocation_slices(report)
+    total = sum(values) or 1.0
+    textpositions = ["inside" if value / total >= 0.05 else "none" for value in values]
     figure = go.Figure(
         go.Pie(
-            labels=[row.commodity for row in rows],
-            values=[float(money(row.market or 0)) for row in rows],
+            labels=labels,
+            values=values,
             hole=0.45,
             sort=False,
+            textposition=textpositions,
+            textinfo="percent",
+            insidetextorientation="horizontal",
+            hovertemplate="%{label}: %{percent}<br>%{value:$,.0f}<extra></extra>",
         )
     )
-    figure.update_layout(showlegend=True)
-    return _apply(figure)
+    return _apply(
+        figure,
+        height=460,
+        margin={"l": 16, "r": 16, "t": 16, "b": 96},
+        axes=False,
+    ).update_layout(
+        showlegend=True,
+        legend={"orientation": "h", "y": -0.12, "x": 0.5, "xanchor": "center", "font": {"size": 12}},
+    )
 
 
 def _contribution_chart(report: Report) -> go.Figure:
@@ -313,8 +372,8 @@ def _contribution_chart(report: Report) -> go.Figure:
             showlegend=False,
         )
     )
-    figure.update_xaxes(title="Percent of limit", gridcolor="#e3d9c8", range=[0, 100])
-    return _apply(figure)
+    figure.update_xaxes(title="Percent of limit", gridcolor="#e3d9c8", range=[0, 100], title_standoff=16)
+    return _apply(figure, height=_bar_height(len(lines), minimum=360), margin={"l": 160, "r": 32, "t": 16, "b": 72})
 
 
 def _loan_chart(report: Report) -> go.Figure | None:
@@ -330,5 +389,5 @@ def _loan_chart(report: Report) -> go.Figure | None:
             name=loan.name,
         )
     )
-    figure.update_yaxes(title="Balance", gridcolor="#e3d9c8")
-    return _apply(figure)
+    figure.update_yaxes(title="Balance", gridcolor="#e3d9c8", title_standoff=12)
+    return _apply(figure, height=400, margin={"l": 80, "r": 32, "t": 24, "b": 56})

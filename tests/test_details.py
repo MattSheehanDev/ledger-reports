@@ -81,3 +81,56 @@ def test_dashboard_renders_when_a_month_has_no_income(report):
     points[-1] = replace(points[-1], savings_rate=None)
     html = render_dashboard(replace(report, trend=points))
     assert "plotly" in html.lower()
+
+
+def test_dashboard_figures_have_explicit_heights(report):
+    from ledger_reports.dashboard import (
+        _allocation_chart,
+        _contribution_chart,
+        _loan_chart,
+        _net_worth_series_chart,
+        _spending_chart,
+        _trend_chart,
+        _bar_height,
+    )
+
+    figures = [
+        _net_worth_series_chart(report),
+        _trend_chart(report),
+        _spending_chart(report),
+        _allocation_chart(report),
+        _contribution_chart(report),
+        _loan_chart(report),
+    ]
+    for figure in figures:
+        if figure is None:
+            continue
+        assert figure.layout.height is not None, figure
+        assert figure.layout.height >= 360
+        assert figure.layout.autosize is True
+
+    spending_height = _spending_chart(report).layout.height
+    assert spending_height == _bar_height(len(report.spending))
+
+    html = render_dashboard(report)
+    assert html.count("class='chart'") >= 5
+    assert "style='height:" in html
+    assert 'style="height:100%; width:100%;"' not in html
+    assert "min-height: 360px" in html
+
+
+def test_allocation_groups_slices_under_two_percent(report):
+    from ledger_reports.dashboard import OTHER_SLICE, _allocation_slices
+
+    labels, values = _allocation_slices(report)
+    total = sum(values) or 1.0
+    for label, value in zip(labels, values):
+        if label != "Other":
+            assert value / total >= float(OTHER_SLICE)
+    # Tiny holdings are either absent or rolled into Other, never listed on their own.
+    total_market = sum((row.market or 0) for row in report.performance.by_commodity if row.market)
+    assert "Other" in labels or all(
+        (row.market or 0) / total_market >= OTHER_SLICE
+        for row in report.performance.by_commodity
+        if row.market
+    )

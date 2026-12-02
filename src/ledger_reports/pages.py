@@ -69,10 +69,30 @@ a.kpi:hover, a.kpi:focus-visible {
   font-family: "Segoe UI", sans-serif;
 }
 .kpi .more { margin-top: 6px; color: var(--navy); font-size: 12px; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
 .card, .banner, table { background: var(--card); border: 1px solid var(--line); }
-.card { padding: 8px 8px 0; margin-top: 16px; }
+.card {
+  padding: 8px 8px 16px;
+  margin-top: 16px;
+  overflow: visible;
+  min-width: 0;
+}
 .card h2, section h2 { font-size: 18px; margin: 8px 12px; }
+.chart {
+  width: 100%;
+  min-height: 360px;
+  overflow: visible;
+}
+.chart .plotly-graph-div,
+.chart .js-plotly-plot {
+  width: 100% !important;
+  min-height: 360px;
+}
 section h2 { margin-left: 0; }
 .banner { margin: 16px 0; padding: 8px 16px 12px; border-left: 4px solid var(--clay); }
 .banner ul { margin: 0; padding-left: 18px; }
