@@ -93,6 +93,18 @@ td.neg, .neg { color: var(--clay); }
 .calc code { font-family: Menlo, monospace; font-size: 13px; }
 .links { font-family: "Segoe UI", sans-serif; font-size: 14px; }
 footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+.months { list-style: none; padding: 0; margin: 24px 0 0; }
+.months li { margin: 0; border-bottom: 1px solid var(--line); }
+.months a {
+  display: block;
+  padding: 14px 16px;
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 18px;
+}
+.months a:hover, .months a:focus-visible { background: #f6f0e3; color: var(--navy); outline: none; }
 @media (max-width: 900px) {
   .grid, .kpis { grid-template-columns: 1fr 1fr; }
   h1 { font-size: 32px; }

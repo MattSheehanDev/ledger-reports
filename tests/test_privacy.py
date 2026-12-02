@@ -18,7 +18,9 @@ def _ignored(relative: str) -> bool:
 def test_real_data_and_generated_reports_are_ignored():
     assert _ignored("config.toml")
     assert _ignored("output/dashboard.html")
+    assert _ignored("output/index.html")
     assert _ignored("output/FY2026/November/cash-flow.txt")
+    assert _ignored("output/FY2026/November/dashboard.html")
     assert _ignored("private/household.ledger")
     assert _ignored("notes/report.html")
     assert _ignored("export.csv")

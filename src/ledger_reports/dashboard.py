@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 from plotly.subplots import make_subplots
 
+from ledger_reports.catalog import INDEX_HREF
 from ledger_reports.details import PAGES, issue_count
 from ledger_reports.money import fmt_money, fmt_pct, money
 from ledger_reports.pages import CSS, SORT_JS, section, table
@@ -62,6 +63,7 @@ def render_dashboard(report: Report) -> str:
 <body>
 <main>
 <header>
+  <a class="back" href="{escape(INDEX_HREF)}">&larr; All months</a>
   <p class="eyebrow">Ledger reports</p>
   <h1>{escape(report.period.label)}</h1>
   <p class="sub">Through {report.period.now.isoformat()}. Market values use the price database.

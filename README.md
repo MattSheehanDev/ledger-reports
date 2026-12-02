@@ -38,7 +38,7 @@ uv run reports run 2026/11
 uv run reports dashboard
 ```
 
-That writes `output/FY2026/November/*.txt` and `output/dashboard.html`. Open the HTML file in a browser. Nothing in `output/` should be committed.
+That writes text reports and the HTML dashboard to `output/FY2026/November/`, and refreshes `output/index.html`, which lists every generated month. Open `output/index.html` in a browser. Nothing in `output/` should be committed.
 
 ## Your journal
 
@@ -68,7 +68,7 @@ uv run reports run 2026/11 --no-dashboard
 
 ## Reports
 
-Text files for a month land in `output/FY<year>/<Month>/`. The dashboard is `output/dashboard.html` and embeds Plotly, so it works offline.
+Text reports and the HTML dashboard for a month land in `output/FY<year>/<Month>/`. The dashboard embeds Plotly, so it works offline. `output/index.html` lists every month that has a dashboard, newest first.
 
 - Cash flow, at cost and at market
 - Savings rate. Living expenses are `Expenses` except taxes and deductions, and they include `Expenses:Tax:Sales`. The savings rate uses pre-tax income. "Savings rate, excluding tax" uses income after taxes and deductions.

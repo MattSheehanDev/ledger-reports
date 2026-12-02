@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 
 from ledger_reports import __version__
+from ledger_reports.catalog import period_folder, write_index
 from ledger_reports.config import ConfigError, find_config, load_config
 from ledger_reports.dashboard import render_dashboard
 from ledger_reports.details import render_details
@@ -46,21 +47,25 @@ def _prepare(config_path: Path | None, month: str | None):
     return config, report, journal
 
 
-def _write_text(config, report) -> Path:
-    period = report.period
-    folder = config.output_dir / f"FY{period.year}" / period.folder
+def _period_dir(config, report) -> Path:
+    folder = period_folder(config.output_dir, report.period)
     folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _write_text(config, report) -> Path:
+    folder = _period_dir(config, report)
     for name, body in render_reports(report).items():
         (folder / name).write_text(body, encoding="utf-8")
     return folder
 
 
 def _write_dashboard(config, report, journal) -> Path:
-    config.output_dir.mkdir(parents=True, exist_ok=True)
-    destination = config.output_dir / "dashboard.html"
+    folder = _period_dir(config, report)
+    destination = folder / "dashboard.html"
     destination.write_text(render_dashboard(report), encoding="utf-8")
     for name, page in render_details(report, journal).items():
-        (config.output_dir / name).write_text(page, encoding="utf-8")
+        (folder / name).write_text(page, encoding="utf-8")
     return destination
 
 
@@ -83,6 +88,8 @@ def run(
     if dashboard:
         html = _write_dashboard(loaded, report, journal)
         typer.echo(f"Wrote {html}")
+    index = write_index(loaded.output_dir)
+    typer.echo(f"Wrote {index}")
     if stdout:
         for name, body in render_reports(report).items():
             typer.echo(f"\n# {name}\n")
@@ -98,6 +105,8 @@ def dashboard(
     loaded, report, journal = _prepare(config, month)
     html = _write_dashboard(loaded, report, journal)
     typer.echo(f"Wrote {html} for {report.period.label}")
+    index = write_index(loaded.output_dir)
+    typer.echo(f"Wrote {index}")
 
 
 @app.command()

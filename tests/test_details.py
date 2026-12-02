@@ -64,11 +64,15 @@ def test_cli_writes_detail_pages_and_every_link_resolves(tmp_path: Path):
     result = CliRunner().invoke(app, ["run", "2026/11", "--config", str(_config(tmp_path))])
     assert result.exit_code == 0, result.output
     out = tmp_path / "output"
-    dashboard = (out / "dashboard.html").read_text(encoding="utf-8")
+    folder = out / "FY2026" / "November"
+    dashboard = (folder / "dashboard.html").read_text(encoding="utf-8")
+    assert "href=\"../../index.html\"" in dashboard
+    index = (out / "index.html").read_text(encoding="utf-8")
+    assert "FY2026/November/dashboard.html" in index
     for name in PAGES.values():
-        assert (out / name).is_file(), name
+        assert (folder / name).is_file(), name
         assert f"href='{name}" in dashboard
-        assert "dashboard.html" in (out / name).read_text(encoding="utf-8")
+        assert "dashboard.html" in (folder / name).read_text(encoding="utf-8")
 
 
 def test_dashboard_renders_when_a_month_has_no_income(report):
