@@ -1,0 +1,45 @@
+# Copy this file to config.toml and point it at your journal.
+# config.toml is gitignored. Do not commit a real journal, price file, or
+# generated report. prices.ledger is not included from the journal, so the
+# price database has to be set here and is passed to ledger on its own.
+
+journal = "tests/fixtures/journal.ledger"
+price_db = "tests/fixtures/prices.ledger"
+output_dir = "output"
+
+# Annual safe-withdrawal fraction. 3.85% is 0.0385.
+withdrawal_rate = 0.0385
+
+# A price older than this many days before the report date is flagged.
+stale_price_days = 45
+
+# Limits the contribution report compares against. These are the published
+# base limits with no catch-up. If you are eligible for a catch-up, or you
+# have family HSA coverage, put that higher number here.
+# 2026: 401(k) employee $24,500, overall $72,000, IRA $7,500,
+# HSA self-only $4,400 (family $8,750).
+
+[limits.2024]
+k401_employee = 23000
+k401_combined = 69000
+ira = 7000
+hsa = 4150
+
+[limits.2025]
+k401_employee = 23500
+k401_combined = 70000
+ira = 7000
+hsa = 4300
+
+[limits.2026]
+k401_employee = 24500
+k401_combined = 72000
+ira = 7500
+hsa = 4400
+
+[[loans]]
+name = "Car loan"
+liability_account = "Liabilities:Car Loan"
+interest_account = "Expenses:Auto:Interest"
+annual_rate = 0.0654
+maturity = "2031-08-15"

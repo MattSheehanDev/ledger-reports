@@ -16,3 +16,27 @@
 reports.deprecated/**/*
 test.sh
 
+# Personal config. Copy config.example.toml and keep the real file untracked.
+config.toml
+
+# Generated reports stay in the working tree only.
+output/
+
+# Journals other than the fictional fixture under tests/fixtures/.
+*.ledger
+!tests/fixtures/*.ledger
+
+# Generated report artifacts, wherever a command writes them.
+*.html
+*.csv
+*.svg
+*.png
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.egg-info/
+dist/
+

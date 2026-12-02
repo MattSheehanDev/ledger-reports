@@ -1,43 +1,88 @@
-# Ledger Report Scripts
+# Ledger reports
 
-Monthly reports for a [ledger-cli](https://www.ledger-cli.org/) 3.x journal.
-Scripts are tested with ledger 3.3 and bash 5.
+Monthly reports and a static HTML dashboard for a [ledger-cli](https://www.ledger-cli.org/) 3.x journal.
+
+The tool shells out to `ledger`. It does not use the ledger Python bindings, and it does not read `~/.ledgerrc`. The journal and the price database are set in a TOML file and passed with `--file` and `--price-db`. Market values use the price database the same way `ledger -X $` does.
+
+The journal is expected to use ledger 3 features this tool does not try to reimplement: `{$unit}` lot costs, `=` automated transactions, virtual `Contributions:{year}:...` accounts, and `market()`-style pricing. `prices.ledger` is not included from the journal, so it has to be passed on its own.
+
+## Keep real finances out of git
+
+Generated reports and a real journal must not be committed or published.
+
+- Copy `config.example.toml` to `config.toml`. `config.toml` is gitignored.
+- Report text and the dashboard are written to `output/` (or whatever `output_dir` you set). That directory is gitignored.
+- `*.ledger` files are gitignored except the fictional journal in `tests/fixtures/`.
+- Generated `.html`, `.csv`, `.svg`, and `.png` files are gitignored.
+- The fixture journal is invented. Do not replace it with a personal journal. Point `config.toml` at a journal that lives outside this repository.
+- A dashboard screenshot for the fixture, when one is attached to a change, is an artifact only. Do not commit it.
 
 ## Setup
 
-`~/.ledgerrc` needs the journal, the price database, and a base commodity.
-`prices.ledger` is not included from the journal, so pass it here:
+On macOS, install ledger 3:
 
 ```sh
---file ~/path/to/ledger/data/general.ledger
---price-db ~/path/to/ledger/pricesdb/prices.ledger
---exchange $
+brew install ledger
 ```
 
-Set the output directory (for example in `.bash_profile`):
+Install [uv](https://docs.astral.sh/uv/), then from this repository:
 
 ```sh
-export LEDGER_REPORTS_OUTPUT_DIR="$HOME/path/to/ledger/reports/output"
+uv sync --group dev
 ```
 
-The withdrawal math in `reports.fi/drawdown.sh` and `reports.fi/fi-burndown.sh`
-reads `LEDGER_WITHDRAWAL_RATE` as a fraction. It defaults to `0.0385` (3.85%).
+Try the fictional fixture before pointing the tool at a real journal:
 
 ```sh
-export LEDGER_WITHDRAWAL_RATE="0.0385"
+uv run reports run 2026/11
+uv run reports dashboard
 ```
 
-## Run
+That writes `output/FY2026/November/*.txt` and `output/dashboard.html`. Open the HTML file in a browser. Nothing in `output/` should be committed.
 
-```bash
-./reports.sh YYYY/mm
+## Your journal
 
-# Example
-./reports.sh 2026/11
+```sh
+cp config.example.toml config.toml
 ```
 
-Reports are written to `$LEDGER_REPORTS_OUTPUT_DIR/FY<year>/<Month>/`.
+Edit `config.toml`:
 
-`reports.monthly/ira-contributions` includes every
-`Contributions:<year>:` account whose name contains `IRA` (Roth and
-Traditional, any institution). February uses 29 days in leap years.
+- `journal` is the main ledger file.
+- `price_db` is the price file. It is not pulled in with `include`.
+- `output_dir` is where reports are written. Keep the default `output/`, or choose another path that is not committed.
+- `withdrawal_rate` is the annual fraction used by the drawdown report (`0.0385` is 3.85%).
+- `[limits.YEAR]` holds the IRS limits the contribution report compares against. The sample numbers are the published base limits with no catch-up. If you can make a catch-up contribution, or you have family HSA coverage, put that higher limit in the file.
+- `[[loans]]` describes each liability the payoff report amortizes. `annual_rate` is a fraction (`0.0654` is 6.54%).
+
+```sh
+uv run reports run 2026/11
+uv run reports dashboard 2026/11
+uv run reports run 2026/11 --stdout
+uv run reports run 2026/11 --no-dashboard
+```
+
+`reports dashboard` with no month uses the month of the latest posting.
+
+## Reports
+
+Text files for a month land in `output/FY<year>/<Month>/`. The dashboard is `output/dashboard.html` and embeds Plotly, so it works offline.
+
+- Cash flow, at cost and at market
+- Savings rate. Living expenses are `Expenses` except taxes and deductions, and they include `Expenses:Tax:Sales`. The savings rate uses pre-tax income. "Savings rate, excluding tax" uses income after taxes and deductions.
+- Drawdown against `withdrawal_rate`, including annualized living expenses and the savings required to fund them
+- Net worth at cost and at market
+- Expense and revenue year-to-date totals and monthly averages, at market
+- Balance sheet at cost and at market
+- Gasoline year to date, by the `VEHICLE` tag
+- Credit-card reward balances for the Discover, Huntington, and Citi cashback accounts
+- Portfolio register for the month
+- Price warnings when a held commodity has no price, or the latest price is older than `stale_price_days`
+
+## Tests
+
+```sh
+uv run pytest
+```
+
+The tests use `tests/fixtures/journal.ledger` and `tests/fixtures/prices.ledger`. Regenerate those files with `python tests/fixtures/build_fixture.py` if you change the builder. They are fictional.

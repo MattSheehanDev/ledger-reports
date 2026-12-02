@@ -1,0 +1,138 @@
+"""TOML configuration. Paths are resolved relative to the config file."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from ledger_reports.money import D
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Limits:
+    year: int
+    k401_employee: Decimal
+    k401_combined: Decimal
+    ira: Decimal
+    hsa: Decimal
+
+
+@dataclass(frozen=True)
+class LoanSpec:
+    name: str
+    liability_account: str
+    interest_account: str
+    annual_rate: Decimal
+    maturity: date
+
+
+@dataclass
+class Config:
+    path: Path
+    journal: Path
+    price_db: Path
+    output_dir: Path
+    withdrawal_rate: Decimal
+    stale_price_days: int = 45
+    limits: dict[int, Limits] = field(default_factory=dict)
+    loans: list[LoanSpec] = field(default_factory=list)
+
+    def limits_for(self, year: int) -> Limits | None:
+        return self.limits.get(year)
+
+
+def find_config(explicit: Path | None) -> Path:
+    if explicit is not None:
+        path = explicit.expanduser()
+        if not path.is_file():
+            raise ConfigError(f"Config file not found: {path}")
+        return path
+    local = Path.cwd() / "config.toml"
+    if local.is_file():
+        return local
+    example = Path.cwd() / "config.example.toml"
+    if example.is_file():
+        return example
+    raise ConfigError(
+        "No config.toml in the current directory. Copy config.example.toml to "
+        "config.toml and point it at your journal."
+    )
+
+
+def load_config(path: Path) -> Config:
+    path = path.expanduser().resolve()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{path}: {exc}") from exc
+    base = path.parent
+
+    def resolve(key: str) -> Path:
+        raw = data.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            raise ConfigError(f"{path}: {key} must be a path.")
+        candidate = Path(raw).expanduser()
+        if not candidate.is_absolute():
+            candidate = base / candidate
+        return candidate.resolve()
+
+    journal = resolve("journal")
+    price_db = resolve("price_db")
+    output_dir = resolve("output_dir")
+    if not journal.is_file():
+        raise ConfigError(f"Journal not found: {journal}")
+    if not price_db.is_file():
+        raise ConfigError(f"Price database not found: {price_db}")
+    if "withdrawal_rate" not in data:
+        raise ConfigError(f"{path}: withdrawal_rate is required (for example 0.0385).")
+    rate = D(data["withdrawal_rate"])
+    if rate <= 0 or rate >= 1:
+        raise ConfigError(f"{path}: withdrawal_rate must be a fraction between 0 and 1.")
+    stale = int(data.get("stale_price_days", 45))
+
+    limits: dict[int, Limits] = {}
+    for year_text, row in (data.get("limits") or {}).items():
+        year = int(year_text)
+        try:
+            limits[year] = Limits(
+                year=year,
+                k401_employee=D(row["k401_employee"]),
+                k401_combined=D(row["k401_combined"]),
+                ira=D(row["ira"]),
+                hsa=D(row["hsa"]),
+            )
+        except KeyError as exc:
+            raise ConfigError(f"{path}: limits.{year} is missing {exc.args[0]}.") from exc
+
+    loans: list[LoanSpec] = []
+    for index, row in enumerate(data.get("loans") or []):
+        try:
+            loans.append(
+                LoanSpec(
+                    name=str(row["name"]),
+                    liability_account=str(row["liability_account"]),
+                    interest_account=str(row["interest_account"]),
+                    annual_rate=D(row["annual_rate"]),
+                    maturity=date.fromisoformat(str(row["maturity"])),
+                )
+            )
+        except KeyError as exc:
+            raise ConfigError(f"{path}: loans[{index}] is missing {exc.args[0]}.") from exc
+
+    return Config(
+        path=path,
+        journal=journal,
+        price_db=price_db,
+        output_dir=output_dir,
+        withdrawal_rate=rate,
+        stale_price_days=stale,
+        limits=limits,
+        loans=loans,
+    )
