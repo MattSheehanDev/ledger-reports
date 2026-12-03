@@ -13,7 +13,7 @@ from plotly.subplots import make_subplots
 from ledger_reports.catalog import INDEX_HREF
 from ledger_reports.details import PAGES, issue_count
 from ledger_reports.money import fmt_money, fmt_pct, money
-from ledger_reports.pages import CSS, SORT_JS, section, table
+from ledger_reports.pages import CHART_JS, CSS, SORT_JS, section, table
 from ledger_reports.reports import AccountAmount, Report
 
 
@@ -99,6 +99,7 @@ Withdrawal this month would be {fmt_money(drawdown.withdrawal_month)}.</p>
 </footer>
 </main>
 <script>{SORT_JS}</script>
+<script>{CHART_JS}</script>
 </body>
 </html>
 """

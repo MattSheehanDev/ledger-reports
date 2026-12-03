@@ -176,3 +176,22 @@ def test_loan_chart_draws_a_named_trace_for_each_loan(report):
     assert any("Car loan" in name for name in names)
     assert any("Second loan" in name for name in names)
     assert sum(1 for trace in figure.data if trace.line.dash == "dash") == 2
+
+
+def test_pages_are_mobile_friendly(report, journal):
+    html = render_dashboard(report)
+    assert 'name="viewport"' in html
+    assert 'content="width=device-width, initial-scale=1"' in html
+    assert "@media (max-width: 700px)" in html
+    mobile = html[html.index("@media (max-width: 700px)"):]
+    assert ".grid, .kpis { grid-template-columns: 1fr; }" in mobile
+    assert "Plotly.relayout" in html
+    assert "var BREAK = 700" in html and "innerWidth < BREAK" in html
+    assert "section.table-wrap table { min-width: 36rem; }" in mobile
+
+    page = render_details(report, journal)["spending.html"]
+    assert 'name="viewport"' in page
+    assert 'content="width=device-width, initial-scale=1"' in page
+    assert "@media (max-width: 700px)" in page
+    assert "section.table-wrap table { min-width: 36rem; }" in page
+
