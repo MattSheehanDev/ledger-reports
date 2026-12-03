@@ -44,8 +44,3 @@ __pycache__/
 *.egg-info/
 dist/
 
-
-# Cloudflare Worker deploy staging and local wrangler state.
-deploy/site/
-.wrangler/
-.dev.vars

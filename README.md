@@ -96,7 +96,7 @@ Reports can be kept in their own private repository so a CI job there can host t
 uv run reports run 2026/12   # builds, then commits "Reports: December 2026" and pushes the site repo
 ```
 
-A push to the site repo is what triggers whatever deploys it (for example a GitHub Action that runs `wrangler deploy` for a Cloudflare Worker). This repository only knows the path; it holds no site content, IDs, or tokens. `deploy/` and `scripts/deploy-finances.sh` are an optional manual alternative.
+A push to the site repo triggers a GitHub Action there that deploys the built site. This repository only knows the path; it holds no site content, IDs, or tokens.
 
 ## Output layout
 
