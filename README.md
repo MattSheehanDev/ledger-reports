@@ -1,101 +1,176 @@
-# Ledger reports
+# ledger-reports
 
-Monthly reports and a static HTML dashboard for a [ledger-cli](https://www.ledger-cli.org/) 3.x journal.
+Monthly reports and a static HTML dashboard for [ledger-cli](https://www.ledger-cli.org/) 3.x journals.
 
-The tool shells out to `ledger`. It does not use the ledger Python bindings, and it does not read `~/.ledgerrc`. The journal and the price database are set in a TOML file and passed with `--file` and `--price-db`. Market values use the price database the same way `ledger -X $` does.
+This is a Python package that shells out to `ledger`. It writes a set of plain-text reports and a self-contained dashboard you can open from disk. It does not use the ledger Python bindings, and it does not read `~/.ledgerrc`. The journal and the price database come from a TOML config and are passed to ledger as `--file` and `--price-db`. Market values use that price database the same way `ledger -X $` does.
 
-The journal is expected to use ledger 3 features this tool does not try to reimplement: `{$unit}` lot costs, `=` automated transactions, virtual `Contributions:{year}:...` accounts, and `market()`-style pricing. `prices.ledger` is not included from the journal, so it has to be passed on its own.
+![Dashboard generated from the fictional test fixture](docs/dashboard.png)
 
-## Keep real finances out of git
+The screenshot above is from the invented journal in `tests/fixtures/`. It is not real financial data.
 
-Generated reports and a real journal must not be committed or published.
+## Features
 
-- Copy `config.example.toml` to `config.toml`. `config.toml` is gitignored.
-- Report text and the dashboard are written to `output/` (or whatever `output_dir` you set). That directory is gitignored.
-- `*.ledger` files are gitignored except the fictional journal in `tests/fixtures/`.
-- Generated `.html`, `.csv`, `.svg`, and `.png` files are gitignored.
-- The fixture journal is invented. Do not replace it with a personal journal. Point `config.toml` at a journal that lives outside this repository.
-- A dashboard screenshot for the fixture, when one is attached to a change, is an artifact only. Do not commit it.
+- **Text reports** for cash flow (cost and market), savings rate, drawdown, net worth, year-to-date income and expenses, the balance sheet, contributions, investment performance, spending, recurring charges, loans, tax-year totals, and a reconciliation check
+- **HTML dashboard** with KPI cards for net worth (market and cost), unrealized gain, savings rate, living expenses, and open reconciliation items. Each card opens a detail page
+- **Charts** for net worth over time, cash flow and savings rate, trailing 12-month spending, allocation, contributions versus limits, and loan payoff
+- **Reconciliation / open items**: uncleared and pending postings, adjustment and uncategorized balances, leftover payables and receivables, and stale or missing prices
+- **Loan payoff** from configured liabilities: remaining balance, interest paid, the payment that finishes on the maturity date, actual history, and a projected schedule
+- **Contributions versus IRS limits** for 401(k), IRA, and HSA
+- **Per-month output** under `output/FY<year>/<Month>/`, plus `output/index.html` listing every generated month, newest first
 
-## Setup
+The dashboard embeds Plotly and works offline from `file://`. Nothing is served or uploaded.
 
-On macOS, install ledger 3:
+## Requirements
+
+- Python 3.11 or later
+- [ledger-cli](https://www.ledger-cli.org/) 3.x on your `PATH`
+- [uv](https://docs.astral.sh/uv/)
+
+## Installation
+
+Install ledger 3 (for example `brew install ledger` on macOS, or your platform's package) and [uv](https://docs.astral.sh/uv/). Then from a checkout of this repository:
 
 ```sh
-brew install ledger
+uv sync
 ```
 
-Install [uv](https://docs.astral.sh/uv/), then from this repository:
+## Quick start
 
-```sh
-uv sync --group dev
-```
-
-Try the fictional fixture before pointing the tool at a real journal:
+The repository ships a fictional journal under `tests/fixtures/`. `config.example.toml` already points at it, so you can try the tool without any of your own data:
 
 ```sh
 uv run reports run 2026/11
-uv run reports dashboard
 ```
 
-That writes text reports and the HTML dashboard to `output/FY2026/November/`, and refreshes `output/index.html`, which lists every generated month. Open `output/index.html` in a browser. Nothing in `output/` should be committed.
+That writes text reports and a dashboard to `output/FY2026/November/` and refreshes `output/index.html`. Open `output/index.html` in a browser.
 
-## Your journal
+To use your own journal:
 
 ```sh
 cp config.example.toml config.toml
 ```
 
-A checkout of the private journal can live in `ledger-data/` inside this repository. That directory is gitignored. This workspace's `config.toml` points at `ledger-data/data/general.ledger` and `ledger-data/data/prices.ledger`.
-
-Edit `config.toml`:
-
-- `journal` is the main ledger file.
-- `price_db` is the price file. It is not pulled in with `include`.
-- `output_dir` is where reports are written. Keep the default `output/`, or choose another path that is not committed.
-- `withdrawal_rate` is the annual fraction used by the drawdown report (`0.0385` is 3.85%).
-- `[limits.YEAR]` holds the IRS limits the contribution report compares against. The sample numbers are the published base limits with no catch-up. If you can make a catch-up contribution, or you have family HSA coverage, put that higher limit in the file.
-- `[[loans]]` describes each liability the payoff report amortizes. `annual_rate` is a fraction (`0.0654` is 6.54%).
+Edit `config.toml` so `journal` and `price_db` point at your files, then run:
 
 ```sh
-uv run reports run 2026/11
+uv run reports run YYYY/MM
+```
+
+Other useful commands:
+
+```sh
+uv run reports dashboard            # month of the latest posting
 uv run reports dashboard 2026/11
 uv run reports run 2026/11 --stdout
 uv run reports run 2026/11 --no-dashboard
+uv run reports run 2026/11 --config path/to/config.toml
+uv run reports version
 ```
 
-`reports dashboard` with no month uses the month of the latest posting.
+If `config.toml` is missing, the commands fall back to `config.example.toml` in the current directory.
 
-## Reports
+## Configuration
 
-Text reports and the HTML dashboard for a month land in `output/FY<year>/<Month>/`. The dashboard embeds Plotly, so it works offline. `output/index.html` lists every month that has a dashboard, newest first.
+Copy `config.example.toml` to `config.toml`. Paths are resolved relative to the config file. `config.toml` is gitignored.
 
-- Cash flow, at cost and at market
-- Savings rate. Living expenses are `Expenses` except taxes and deductions, and they include `Expenses:Tax:Sales`. The savings rate uses pre-tax income. "Savings rate, excluding tax" uses income after taxes and deductions.
-- Drawdown against `withdrawal_rate`, including annualized living expenses and the savings required to fund them
-- Net worth at cost and at market
-- Expense and revenue year-to-date totals and monthly averages, at market
-- Balance sheet at cost and at market
-- Gasoline year to date, by the `VEHICLE` tag
-- Credit-card reward balances for the Discover, Huntington, and Citi cashback accounts
-- Portfolio register for the month
-- Price warnings when a held commodity has no price, or the latest price is older than `stale_price_days`
-- Contributions versus the IRS limits for the tax year. 401(k) employee postings are tagged `TYPE: TRADITIONAL` or `TYPE: ROTH`, and the match is `TYPE: MATCH`. IRA totals come from every virtual `Contributions:{year}:` account whose name contains `IRA`, so Roth and Traditional are both included. HSA postings are tagged `TYPE: INDIVIDUAL` or `TYPE: COMPANY`.
-- Investment performance: shares, lot cost, market value, unrealized gain, and allocation by account and by commodity. A stale or missing price is marked on the row.
-- Net worth at market, month by month, from the first posting through the report month
-- Trailing 12-month cash flow and savings rate
-- Loan payoff. Each `[[loans]]` entry supplies the liability account, the interest account, the annual rate, and the maturity. The report shows the remaining balance, interest paid, the payment that finishes on the maturity date, and the payoff if the latest payment keeps up.
-- Trailing 12-month spending by top-level expense category
-- Subscriptions and other recurring charges, detected from a payee and amount that repeat
-- Reconciliation: uncleared and pending postings, balances in `Equity:Adjustment`, unknown or uncategorized accounts, leftover payables and receivables, and commodities with no recent price. Payable and receivable names match a whole account segment, by default `Payable`, `Payables`, `Accounts Payable`, `Receivable`, `Receivables`, and `Accounts Receivable`. Override them with `[reconciliation]` in the config.
-- Tax-year income: wages, dividends, capital gains, employer retirement and HSA amounts, and federal, state, and city withholding
+| Key | Meaning |
+| --- | --- |
+| `journal` | Main ledger journal, passed as `--file` |
+| `price_db` | Price database, passed as `--price-db`. It is not read from `include` in the journal, so it has to be set here |
+| `output_dir` | Where reports are written. Defaults to `output/`, which is gitignored |
+| `withdrawal_rate` | Annual safe-withdrawal fraction used by the drawdown report (`0.0385` is 3.85%) |
+| `stale_price_days` | A price older than this many days before the report date is flagged (default `45`) |
+
+**`[limits.YEAR]`** — IRS contribution limits the report compares against. Each year has `k401_employee`, `k401_combined`, `ira`, and `hsa`. The sample numbers are the published base limits with no catch-up. If you are eligible for a catch-up contribution, or you have family HSA coverage, put the higher limit here.
+
+**`[[loans]]`** — one table per liability to amortize. Fields: `name`, `liability_account`, `interest_account`, `annual_rate` (a fraction; `0.0654` is 6.54%), and `maturity` (`YYYY-MM-DD`).
+
+**`[reconciliation]`** — optional. `payable_accounts` and `receivable_accounts` are whole account-name segments, matched case-insensitively. Defaults are `Payable`, `Payables`, `Accounts Payable` and `Receivable`, `Receivables`, `Accounts Receivable`. `"Accounts Payable"` matches; `"Payroll"` does not.
+
+## Output layout
+
+```
+output/
+├── index.html                 # catalog of generated months
+└── FY2026/
+    └── November/
+        ├── dashboard.html     # main dashboard
+        ├── networth.html      # KPI detail pages
+        ├── gain.html
+        ├── savings.html
+        ├── spending.html
+        ├── open-items.html
+        ├── cash-flow.txt      # plain-text reports
+        ├── cash-flow-market.txt
+        ├── savings-rate.txt
+        ├── drawdown.txt
+        ├── net-worth.txt
+        ├── net-worth-market.txt
+        ├── net-worth-series.txt
+        ├── expenses-ytd.txt
+        ├── revenues-ytd.txt
+        ├── balance-sheet.txt
+        ├── balance-sheet-market.txt
+        ├── contributions.txt
+        ├── performance.txt
+        ├── cash-flow-trend.txt
+        ├── spending-ttm.txt
+        ├── subscriptions.txt
+        ├── loans.txt
+        ├── tax-summary.txt
+        ├── gasoline-ytd.txt
+        ├── cc-rewards-snapshot.txt
+        ├── portfolio-monthly-register.txt
+        ├── reconciliation.txt
+        └── warnings.txt
+```
+
+## Journal conventions
+
+The tool expects a ledger 3 journal with `{$unit}` lot costs, `=` automated transactions, and a separate price file. A few reports look for structure in the accounts and tags:
+
+- Living expenses are `Expenses` except `Expenses:Tax` and `Expenses:Deductions`, but they include `Expenses:Tax:Sales`. The pre-tax savings rate divides by revenues before those taxes and deductions; "savings rate, excluding tax" uses income after them.
+- 401(k) employee postings are tagged `TYPE: TRADITIONAL` or `TYPE: ROTH`; the match is `TYPE: MATCH`. HSA postings are tagged `TYPE: INDIVIDUAL` or `TYPE: COMPANY`. IRA totals come from virtual `Contributions:{year}:` accounts whose names contain `IRA`.
+- Gasoline is grouped by the `VEHICLE` tag.
+- Payables and receivables are detected from the account-name segments in `[reconciliation]`.
 
 Budget versus actual is not reported. The journal has no budgets.
 
-## Tests
+## Privacy
+
+Everything runs locally. The tool does not upload your journal, prices, or reports, and the dashboard does not need a network connection.
+
+- `config.toml` is gitignored. Keep real paths and loan terms there, not in `config.example.toml`.
+- Generated reports go to `output/` (or your `output_dir`), which is gitignored, as are `*.html`, `*.csv`, `*.svg`, and `*.png` (except the fixture screenshot in `docs/`).
+- `*.ledger` files are gitignored except the fictional journal under `tests/fixtures/`. Point `config.toml` at a journal that lives outside this repository. Do not replace the fixture with personal data.
+- A private journal checkout may be placed in `ledger-data/` inside the repo; that directory is gitignored.
+
+## Development
 
 ```sh
+uv sync --group dev
 uv run pytest
 ```
 
-The tests use `tests/fixtures/journal.ledger` and `tests/fixtures/prices.ledger`. Regenerate those files with `python tests/fixtures/build_fixture.py` if you change the builder. They are fictional.
+The tests use `tests/fixtures/journal.ledger` and `tests/fixtures/prices.ledger`. Both are invented. If you change the builder, regenerate them with:
+
+```sh
+python tests/fixtures/build_fixture.py
+```
+
+The package lives in `src/ledger_reports/`. The CLI entry point is `reports` (`ledger_reports.cli`).
+
+| Module | Role |
+| --- | --- |
+| `cli.py` | Typer commands: `run`, `dashboard`, `version` |
+| `config.py` | TOML config |
+| `ledger.py` | Invokes `ledger` and parses postings |
+| `reports.py` | Report calculations |
+| `text.py` | Plain-text report rendering |
+| `dashboard.py` | HTML dashboard and charts |
+| `details.py` | KPI detail pages |
+| `catalog.py` | Per-month folders and `index.html` |
+
+## License
+
+Released under the [MIT License](LICENSE).

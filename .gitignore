@@ -34,6 +34,7 @@ output/
 *.csv
 *.svg
 *.png
+!docs/*.png
 
 # Python
 .venv/
