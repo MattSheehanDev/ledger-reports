@@ -62,7 +62,7 @@ def test_publish_commits_and_pushes_then_is_a_noop(tmp_path: Path):
     assert _git(clone, "log", "-1", "--format=%s").strip() == "Reports: November 2026"
     assert _git(remote, "log", "-1", "--format=%s", "main").strip() == "Reports: November 2026"
     again = publish(clone, "November 2026")
-    assert not again.committed
+    assert not again.committed and again.pushed
     assert _git(clone, "rev-list", "--count", "HEAD").strip() == "2"
 
 

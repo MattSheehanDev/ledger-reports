@@ -40,15 +40,19 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def publish(repo: Path, label: str) -> PublishResult:
-    """Stage everything in ``repo``, commit ``Reports: <label>``, and push.
+    """Stage everything in ``repo``, commit ``Reports: <label>`` if anything
+    changed, and push the current branch.
 
-    Does nothing when the working tree is clean. A commit that cannot be pushed
-    stays committed locally, and PublishError explains why.
+    The push always runs, so a commit left behind by an earlier failed push goes
+    out on the next build. A commit that cannot be pushed stays committed
+    locally, and PublishError explains why.
     """
     _git(repo, "add", "-A")
-    if not _git(repo, "status", "--porcelain").strip():
-        return PublishResult(committed=False, pushed=False, message="Nothing new to publish.")
+    committed = bool(_git(repo, "status", "--porcelain").strip())
     message = f"Reports: {label}"
-    _git(repo, "commit", "-m", message)
-    _git(repo, "push")
-    return PublishResult(committed=True, pushed=True, message=f"Committed and pushed: {message}")
+    if committed:
+        _git(repo, "commit", "-m", message)
+    _git(repo, "push", "origin", "HEAD")
+    if committed:
+        return PublishResult(committed=True, pushed=True, message=f"Committed and pushed: {message}")
+    return PublishResult(committed=False, pushed=True, message="No report changes to commit; pushed any pending commits.")
