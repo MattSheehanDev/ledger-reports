@@ -149,7 +149,7 @@ Budget versus actual is not reported. The journal has no budgets.
 
 ## Privacy
 
-Everything runs locally. The tool does not upload your journal, prices, or reports, and the dashboard does not need a network connection.
+Everything runs locally. The tool does not upload your journal, prices, or reports, and the dashboard does not need a network connection. The one exception is the opt-in `publish_repo` setting, which pushes the generated reports to a git repository you choose.
 
 - `config.toml` is gitignored. Keep real paths and loan terms there, not in `config.example.toml`.
 - Generated reports go to `output/` (or your `output_dir`), which is gitignored, as are `*.html`, `*.csv`, `*.svg`, and `*.png` (except the fixture screenshot in `docs/`).
