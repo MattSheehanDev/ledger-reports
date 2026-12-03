@@ -13,6 +13,7 @@ from ledger_reports.dashboard import render_dashboard
 from ledger_reports.details import render_details
 from ledger_reports.dates import MonthError, parse_month
 from ledger_reports.ledger import LedgerError, load_journal
+from ledger_reports.publish import PublishError, publish
 from ledger_reports.reports import build_report
 from ledger_reports.text import render_reports
 
@@ -69,6 +70,17 @@ def _write_dashboard(config, report, journal) -> Path:
     return destination
 
 
+def _publish(config, report, enabled: bool) -> None:
+    if not enabled or config.publish_repo is None:
+        return
+    try:
+        result = publish(config.publish_repo, report.period.label)
+    except PublishError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(result.message)
+
+
 @app.callback()
 def main() -> None:
     """Monthly ledger reports. Configuration lives in config.toml."""
@@ -80,6 +92,7 @@ def run(
     config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
     stdout: bool = typer.Option(False, "--stdout", help="Also print the text reports."),
     dashboard: bool = typer.Option(True, "--dashboard/--no-dashboard", help="Also write the HTML dashboard."),
+    publish_site: bool = typer.Option(True, "--publish/--no-publish", help="Commit and push publish_repo when it is configured."),
 ) -> None:
     """Write text reports for one month, and the dashboard unless disabled."""
     loaded, report, journal = _prepare(config, month)
@@ -94,12 +107,14 @@ def run(
         for name, body in render_reports(report).items():
             typer.echo(f"\n# {name}\n")
             typer.echo(body, nl=False)
+    _publish(loaded, report, publish_site)
 
 
 @app.command()
 def dashboard(
     month: str | None = typer.Argument(None, help="Report month, as YYYY/mm. Defaults to the latest posting."),
     config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
+    publish_site: bool = typer.Option(True, "--publish/--no-publish", help="Commit and push publish_repo when it is configured."),
 ) -> None:
     """Write the self-contained HTML dashboard."""
     loaded, report, journal = _prepare(config, month)
@@ -107,6 +122,7 @@ def dashboard(
     typer.echo(f"Wrote {html} for {report.period.label}")
     index = write_index(loaded.output_dir)
     typer.echo(f"Wrote {index}")
+    _publish(loaded, report, publish_site)
 
 
 @app.command()

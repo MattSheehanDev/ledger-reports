@@ -78,6 +78,7 @@ Copy `config.example.toml` to `config.toml`. Paths are resolved relative to the 
 | `journal` | Main ledger journal, passed as `--file` |
 | `price_db` | Price database, passed as `--price-db`. It is not read from `include` in the journal, so it has to be set here |
 | `output_dir` | Where reports are written. Defaults to `output/`, which is gitignored |
+| `publish_repo` | Optional. A separate git checkout (for example a private one) that contains `output_dir`. After each build the tool commits everything in it as `Reports: <month>` and pushes. `--no-publish` skips it |
 | `withdrawal_rate` | Annual safe-withdrawal fraction used by the drawdown report (`0.0385` is 3.85%) |
 | `stale_price_days` | A price older than this many days before the report date is flagged (default `45`) |
 
@@ -86,6 +87,16 @@ Copy `config.example.toml` to `config.toml`. Paths are resolved relative to the 
 **`[[loans]]`** — one table per liability to amortize. Fields: `name`, `liability_account`, `interest_account`, `annual_rate` (a fraction; `0.0654` is 6.54%), and `maturity` (`YYYY-MM-DD`).
 
 **`[reconciliation]`** — optional. `payable_accounts` and `receivable_accounts` are whole account-name segments, matched case-insensitively. Defaults are `Payable`, `Payables`, `Accounts Payable` and `Receivable`, `Receivables`, `Accounts Receivable`. `"Accounts Payable"` matches; `"Payroll"` does not.
+
+## Publishing to a private repo
+
+Reports can be kept in their own private repository so a CI job there can host them. Set `output_dir` to a folder inside that checkout and set `publish_repo` to the checkout in your untracked `config.toml`. Then the monthly routine is:
+
+```sh
+uv run reports run 2026/12   # builds, then commits "Reports: December 2026" and pushes the site repo
+```
+
+A push to the site repo is what triggers whatever deploys it (for example a GitHub Action that runs `wrangler deploy` for a Cloudflare Worker). This repository only knows the path; it holds no site content, IDs, or tokens. `deploy/` and `scripts/deploy-finances.sh` are an optional manual alternative.
 
 ## Output layout
 

@@ -48,6 +48,7 @@ class Config:
     output_dir: Path
     withdrawal_rate: Decimal
     stale_price_days: int = 45
+    publish_repo: Path | None = None
     limits: dict[int, Limits] = field(default_factory=dict)
     loans: list[LoanSpec] = field(default_factory=list)
     payable_accounts: tuple[str, ...] = DEFAULT_PAYABLE_ACCOUNTS
@@ -106,6 +107,14 @@ def load_config(path: Path) -> Config:
         raise ConfigError(f"{path}: withdrawal_rate must be a fraction between 0 and 1.")
     stale = int(data.get("stale_price_days", 45))
 
+    publish_repo: Path | None = None
+    if "publish_repo" in data:
+        publish_repo = resolve("publish_repo")
+        if not (publish_repo / ".git").exists():
+            raise ConfigError(f"{path}: publish_repo is not a git checkout: {publish_repo}")
+        if publish_repo != output_dir and publish_repo not in output_dir.parents:
+            raise ConfigError(f"{path}: output_dir must be inside publish_repo ({publish_repo}).")
+
     limits: dict[int, Limits] = {}
     for year_text, row in (data.get("limits") or {}).items():
         year = int(year_text)
@@ -152,6 +161,7 @@ def load_config(path: Path) -> Config:
         output_dir=output_dir,
         withdrawal_rate=rate,
         stale_price_days=stale,
+        publish_repo=publish_repo,
         limits=limits,
         loans=loans,
         payable_accounts=payable_accounts,

@@ -7,6 +7,12 @@ journal = "tests/fixtures/journal.ledger"
 price_db = "tests/fixtures/prices.ledger"
 output_dir = "output"
 
+# Optional. Path to a separate git checkout (for example a private repo) that
+# contains output_dir. When set, `reports run` and `reports dashboard` finish by
+# running `git add -A`, committing "Reports: <month>", and pushing that repo.
+# Pass --no-publish to skip it. Leave unset to keep reports local.
+# publish_repo = "~/path/to/private-site-repo"
+
 # Annual safe-withdrawal fraction. 3.85% is 0.0385.
 withdrawal_rate = 0.0385
 
