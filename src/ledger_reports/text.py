@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from ledger_reports.devtools import CATEGORIES, NOT_ITEMIZED, last_charge_text, monthly_text
 from ledger_reports.money import fmt_money, fmt_pct, fmt_shares
 from ledger_reports.reports import AccountAmount, Flow, Report
 
@@ -45,6 +46,8 @@ def render_reports(report: Report) -> dict[str, str]:
         "reconciliation.txt": _reconciliation_text(report),
         "tax-summary.txt": _tax_text(report),
     }
+    if report.dev_tools is not None:
+        files["dev-tools.txt"] = _dev_tools_text(report)
     return files
 
 
@@ -399,4 +402,47 @@ def _tax_text(report: Report) -> str:
         f"{'State withholding':<32}{fmt_money(tax.state):>14}",
         f"{'City withholding':<32}{fmt_money(tax.city):>14}",
     ]
+    return "\n".join(lines) + "\n"
+
+
+def _dev_tools_text(report: Report) -> str:
+    data = report.dev_tools
+    assert data is not None
+    note = (
+        "Monthly is the amortized monthly equivalent: yearly and prepaid charges are spread over their term, "
+        "and ~ marks an estimate from the last charge."
+    )
+    lines = [_header("Dev tooling and platform costs", report.period.label, note)]
+    lines.append(f"{'Category':<16}{'Monthly':>12}{'This month':>14}{'Year to date':>16}")
+    lines.append("-" * 58)
+    for total in data.totals:
+        monthly = "-" if total.category == NOT_ITEMIZED else fmt_money(total.monthly)
+        lines.append(f"{total.category:<16}{monthly:>12}{fmt_money(total.month_actual):>14}{fmt_money(total.ytd_actual):>16}")
+    lines.append("-" * 58)
+    lines.append(
+        f"{'Total itemized':<16}{fmt_money(data.itemized.monthly):>12}"
+        f"{fmt_money(data.itemized.month_actual):>14}{fmt_money(data.itemized.ytd_actual):>16}"
+    )
+    lines.append(f"{'All ledger':<16}{'-':>12}{fmt_money(data.ledger_month):>14}{fmt_money(data.ledger_ytd):>16}")
+    if data.unknown:
+        lines.append(f"{data.unknown} service(s) have no known price and are left out of the monthly total.")
+    if data.estimated:
+        lines.append(f"{data.estimated} monthly amount(s) are estimates (~).")
+    for category in CATEGORIES:
+        rows = data.lines_for(category)
+        if not rows:
+            continue
+        lines.append("")
+        lines.append(category)
+        lines.append("-" * 138)
+        lines.append(
+            f"{'Service':<26}{'Plan':<22}{'Monthly':>10}{'Month':>10}{'YTD':>11}  "
+            f"{'Paid by':<20}{'Last charge':<22}Status"
+        )
+        for row in rows:
+            lines.append(
+                f"{row.name[:25]:<26}{row.plan[:21]:<22}{monthly_text(row):>10}"
+                f"{fmt_money(row.month_actual):>10}{fmt_money(row.ytd_actual):>11}  "
+                f"{row.paying_account[:19]:<20}{last_charge_text(row):<22}{row.status}"
+            )
     return "\n".join(lines) + "\n"

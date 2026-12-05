@@ -13,6 +13,12 @@ output_dir = "output"
 # Pass --no-publish to skip it. Leave unset to keep reports local.
 # publish_repo = "~/path/to/private-site-repo"
 
+# Optional. A private TOML inventory of dev tooling and platform services (plan,
+# cadence, prepaid terms, paying account, free services). Keep it outside this
+# repository. See "Dev tooling and platform costs" in the README. Without it the
+# report still lists whatever is charged to Expenses:Dev Tools and Expenses:Platform.
+# dev_tools_inventory = "~/path/to/private/dev-tools.toml"
+
 # Annual safe-withdrawal fraction. 3.85% is 0.0385.
 withdrawal_rate = 0.0385
 

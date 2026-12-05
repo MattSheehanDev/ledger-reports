@@ -11,7 +11,7 @@ import plotly.io as pio
 from plotly.subplots import make_subplots
 
 from ledger_reports.catalog import INDEX_HREF
-from ledger_reports.details import PAGES, issue_count
+from ledger_reports.details import DEV_TOOLS_PAGE, PAGES, issue_count
 from ledger_reports.money import fmt_money, fmt_pct, money
 from ledger_reports.pages import CHART_JS, CSS, SORT_JS, section, table
 from ledger_reports.reports import AccountAmount, Report
@@ -36,6 +36,15 @@ def render_dashboard(report: Report) -> str:
         charts.append(_embed(figure, include_plotlyjs=include_js))
         include_js = False
     issues = issue_count(report)
+    dev_tools_card = ""
+    if report.dev_tools is not None:
+        itemized = report.dev_tools.itemized
+        dev_tools_card = _kpi(
+            "Dev tools and platform",
+            fmt_money(itemized.monthly),
+            "per month, free services listed",
+            href=DEV_TOOLS_PAGE,
+        )
     warnings = "".join(f"<li>{escape(item)}</li>" for item in report.warnings)
     warning_block = f"<section class='banner'><h2>Price warnings</h2><ul>{warnings}</ul></section>" if warnings else ""
     savings = report.savings
@@ -74,6 +83,7 @@ def render_dashboard(report: Report) -> str:
   {_kpi("Savings rate", fmt_pct(savings.rate_month), "this month, pre-tax", href=PAGES["savings"])}
   {_kpi("Spending", fmt_money(savings.living_expenses.month), "living expenses", href=PAGES["spending"])}
   {_kpi("Open items", str(issues), "reconciliation", href=PAGES["open"])}
+  {dev_tools_card}
 </section>
 <div class="card"><h2>Net worth at market</h2>{charts[0]}</div>
 <div class="card"><h2>Cash flow and savings rate</h2>{charts[1]}</div>

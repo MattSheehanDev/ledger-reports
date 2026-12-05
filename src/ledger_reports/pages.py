@@ -42,7 +42,7 @@ header { border-bottom: 3px solid var(--green); padding-bottom: 16px; margin-bot
 .back:hover { text-decoration: underline; }
 h1 { margin: 4px 0 8px; font-weight: 600; font-size: 40px; }
 .sub { margin: 0; color: var(--muted); max-width: 70ch; }
-.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 24px 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 24px 0; }
 .kpi {
   display: block;
   background: var(--card);

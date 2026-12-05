@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from ledger_reports.config import Config, LoanSpec
 from ledger_reports.dates import Period, month_ends_through, period_for, trailing_months
+from ledger_reports.devtools import DevToolsReport, build_dev_tools
 from ledger_reports.ledger import Journal, Posting, book_dollars, market_dollars
 from ledger_reports.money import money
 
@@ -313,6 +314,7 @@ class Report:
     reconciliation: ReconciliationReport
     tax: TaxSummary
     warnings: list[str] = field(default_factory=list)
+    dev_tools: DevToolsReport | None = None
 
 
 def is_revenue(account: str) -> bool:
@@ -380,6 +382,7 @@ def build_report(journal: Journal, config: Config, year: int, month: int) -> Rep
         reconciliation=_reconciliation(journal, period.end, config),
         tax=_tax_summary(journal, year_begin, period.end),
         warnings=warnings,
+        dev_tools=build_dev_tools(journal, config.dev_tools_services, period),
     )
 
 

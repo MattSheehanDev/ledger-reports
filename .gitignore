@@ -19,6 +19,9 @@ test.sh
 # Personal config. Copy config.example.toml and keep the real file untracked.
 config.toml
 
+# A real services inventory (the fictional one lives under tests/fixtures/).
+/dev-tools.toml
+
 # Private journal checkout (MattSheehanDev/ledger-data). Never commit this.
 ledger-data/
 

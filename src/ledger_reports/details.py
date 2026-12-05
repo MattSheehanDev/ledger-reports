@@ -6,6 +6,7 @@ from collections import defaultdict
 from html import escape
 from decimal import Decimal
 
+from ledger_reports.devtools import CATEGORIES, NOT_ITEMIZED, last_charge_text, monthly_text
 from ledger_reports.ledger import Journal, book_dollars
 from ledger_reports.money import fmt_money, fmt_pct, fmt_shares
 from ledger_reports.pages import detail_page, section, table
@@ -26,6 +27,10 @@ PAGES = {
 }
 
 
+# Written only when the journal has dev tooling or platform costs.
+DEV_TOOLS_PAGE = "dev-tools.html"
+
+
 def issue_count(report: Report) -> int:
     recon = report.reconciliation
     return (
@@ -41,13 +46,16 @@ def issue_count(report: Report) -> int:
 
 def render_details(report: Report, journal: Journal) -> dict[str, str]:
     """Return ``{file name: html}`` for every detail page."""
-    return {
+    pages = {
         PAGES["networth"]: _networth(report),
         PAGES["gain"]: _gain(report),
         PAGES["savings"]: _savings(report),
         PAGES["spending"]: _spending(report, journal),
         PAGES["open"]: _open_items(report),
     }
+    if report.dev_tools is not None:
+        pages[DEV_TOOLS_PAGE] = _dev_tools(report)
+    return pages
 
 
 def _tree_rows(rows: list[AccountAmount]) -> list[tuple[str, str]]:
@@ -278,5 +286,73 @@ def _open_items(report: Report) -> str:
         report.period.label,
         "Everything the reconciliation check flags: uncleared and pending transactions, "
         "suspense balances, payables and receivables, and stale prices.",
+        body,
+    )
+
+
+def _dev_tools(report: Report) -> str:
+    data = report.dev_tools
+    assert data is not None
+    total_rows = []
+    classes = []
+    for total in data.totals:
+        monthly = "-" if total.category == NOT_ITEMIZED else fmt_money(total.monthly)
+        total_rows.append([total.category, monthly, fmt_money(total.month_actual), fmt_money(total.ytd_actual)])
+        classes.append("")
+    it = data.itemized
+    total_rows.append(["Total itemized", fmt_money(it.monthly), fmt_money(it.month_actual), fmt_money(it.ytd_actual)])
+    classes.append("total")
+    total_rows.append(["All ledger charges", "-", fmt_money(data.ledger_month), fmt_money(data.ledger_ytd)])
+    classes.append("")
+    notes = []
+    if data.unknown:
+        notes.append(f"{data.unknown} service(s) have no known price and are left out of the monthly total.")
+    if data.estimated:
+        notes.append(f"{data.estimated} monthly amount(s) are estimates, marked ~.")
+    body = section(
+        "Totals",
+        table(["Category", "Monthly", report.period.folder, "Year to date"], total_rows, "lrrr", row_classes=classes),
+        " ".join(notes),
+        anchor="totals",
+    )
+    for category in CATEGORIES:
+        rows = data.lines_for(category)
+        if not rows:
+            continue
+        cells = [
+            [
+                row.name,
+                row.plan or "-",
+                monthly_text(row),
+                fmt_money(row.month_actual),
+                fmt_money(row.ytd_actual),
+                row.paying_account,
+                last_charge_text(row),
+                row.status,
+                row.notes,
+            ]
+            for row in rows
+        ]
+        sub = data.totals[CATEGORIES.index(category)]
+        if category != NOT_ITEMIZED:
+            cells.append(["Subtotal", "", fmt_money(sub.monthly), fmt_money(sub.month_actual),
+                          fmt_money(sub.ytd_actual), "", "", "", ""])
+        row_classes = [""] * len(rows) + ([] if category == NOT_ITEMIZED else ["total"])
+        body += section(
+            category,
+            table(
+                ["Service", "Plan", "Monthly", report.period.folder, "Year to date", "Paying account",
+                 "Last charge", "Status", "Notes"],
+                cells,
+                "llrrrllll",
+                row_classes=row_classes,
+            ),
+            anchor=category.lower().replace(" ", "-"),
+        )
+    return detail_page(
+        "Dev tooling and platform costs",
+        report.period.label,
+        f"Monthly equivalent {fmt_money(it.monthly)}, charged {fmt_money(it.month_actual)} in "
+        f"{report.period.folder}, {fmt_money(it.ytd_actual)} so far this year. Free services are listed too.",
         body,
     )

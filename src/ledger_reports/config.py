@@ -8,6 +8,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from ledger_reports.devtools import InventoryError, Service, load_inventory
 from ledger_reports.money import D
 
 
@@ -49,6 +50,8 @@ class Config:
     withdrawal_rate: Decimal
     stale_price_days: int = 45
     publish_repo: Path | None = None
+    dev_tools_inventory: Path | None = None
+    dev_tools_services: tuple[Service, ...] = ()
     limits: dict[int, Limits] = field(default_factory=dict)
     loans: list[LoanSpec] = field(default_factory=list)
     payable_accounts: tuple[str, ...] = DEFAULT_PAYABLE_ACCOUNTS
@@ -115,6 +118,17 @@ def load_config(path: Path) -> Config:
         if publish_repo != output_dir and publish_repo not in output_dir.parents:
             raise ConfigError(f"{path}: output_dir must be inside publish_repo ({publish_repo}).")
 
+    dev_tools_inventory: Path | None = None
+    dev_tools_services: tuple[Service, ...] = ()
+    if "dev_tools_inventory" in data:
+        dev_tools_inventory = resolve("dev_tools_inventory")
+        if not dev_tools_inventory.is_file():
+            raise ConfigError(f"Dev tools inventory not found: {dev_tools_inventory}")
+        try:
+            dev_tools_services = load_inventory(dev_tools_inventory)
+        except InventoryError as exc:
+            raise ConfigError(str(exc)) from exc
+
     limits: dict[int, Limits] = {}
     for year_text, row in (data.get("limits") or {}).items():
         year = int(year_text)
@@ -162,6 +176,8 @@ def load_config(path: Path) -> Config:
         withdrawal_rate=rate,
         stale_price_days=stale,
         publish_repo=publish_repo,
+        dev_tools_inventory=dev_tools_inventory,
+        dev_tools_services=dev_tools_services,
         limits=limits,
         loans=loans,
         payable_accounts=payable_accounts,

@@ -1,0 +1,142 @@
+; FICTIONAL FIXTURE
+; Invented dev tooling and platform charges for the dev-tools report tests.
+; Names, payees, and amounts are not real financial data.
+; Do not replace this file with a personal journal.
+
+commodity $
+    format $1,000.00
+    nomarket
+
+; Acme AI: $12.00 monthly, one refund in November
+
+2026/01/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/02/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/03/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/04/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/05/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/06/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/07/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/08/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/09/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/10/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/11/10 * Acme AI
+    Expenses:Dev Tools:AI  $12.00
+    Liabilities:Credit Card:Sample
+
+2026/11/20 * Acme AI
+    Expenses:Dev Tools:AI  $-2.00
+    Liabilities:Credit Card:Sample
+
+2025/06/13 * Pixel Notes
+    Expenses:Dev Tools:Software  $60.00
+    Liabilities:Credit Card:Sample
+
+2026/06/13 * Pixel Notes
+    Expenses:Dev Tools:Software  $60.00
+    Liabilities:Credit Card:Sample
+
+2026/01/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/02/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/03/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/04/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/05/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/06/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/07/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/08/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/09/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/10/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/11/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2025/12/05 * Quick VPN
+    Expenses:Dev Tools:VPN  $5.00
+    Liabilities:Credit Card:Sample
+
+2026/10/01 * Voice Bot
+    Expenses:Dev Tools:AI  $15.00
+    Liabilities:Credit Card:Sample
+
+2026/11/01 * Voice Bot
+    Expenses:Dev Tools:AI  $15.00
+    Liabilities:Credit Card:Sample
+
+2026/11/15 * Mystery Tool
+    Expenses:Dev Tools:Software  $9.00
+    Liabilities:Credit Card:Sample
+
+2025/03/20 * Example Domains
+    Expenses:Services  $48.00
+    Liabilities:Credit Card:Sample
+
+2024/08/31 * Mail Host
+    Expenses:Platform:Email  $30.00
+    Liabilities:Credit Card:Sample
+
+2023/05/01 * Retired Hosting
+    Expenses:Platform:Hosting  $10.00
+    Liabilities:Credit Card:Sample
+
+2026/11/12 * StreamCo
+    Expenses:Entertainment  $15.99
+    Liabilities:Credit Card:Sample

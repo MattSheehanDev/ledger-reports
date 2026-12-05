@@ -1,0 +1,97 @@
+# FICTIONAL FIXTURE
+# An invented inventory for the dev-tools report tests. Not real services or accounts.
+
+[[service]]
+name = "Acme AI"
+category = "dev tooling"
+plan = "Pro"
+cadence = "monthly"
+price = 12.00
+paying_account = "Sample card x1234"
+match = ["^Acme AI$"]
+
+[[service]]
+name = "Pixel Notes"
+category = "dev tooling"
+plan = "Team"
+cadence = "yearly"
+paying_account = "Sample card x1234"
+match = ["Pixel Notes"]
+
+[[service]]
+name = "Quick VPN"
+category = "platform"
+plan = "Standard"
+cadence = "monthly"
+paying_account = "Sample card x1234"
+match = ["Quick VPN"]
+
+[[service]]
+name = "Voice Bot"
+category = "dev tooling"
+plan = "Phone plan"
+cadence = "monthly"
+status = "cancelled"
+ended = 2026-12-01
+paying_account = "Sample card x1234"
+match = ["Voice Bot"]
+notes = "Cancelled; access ended December 1."
+
+[[service]]
+name = "Assistant Pro"
+category = "dev tooling"
+plan = "Pro tier"
+cadence = "unknown"
+status = "unknown"
+match = ["Assistant Pro"]
+notes = "Price and payer not known yet."
+
+[[service]]
+name = "Code Forge"
+category = "dev tooling"
+plan = "Unconfirmed"
+cadence = "free"
+status = "unconfirmed"
+notes = "Believed to be the free plan."
+
+[[service]]
+name = "Example Domains"
+category = "platform"
+plan = "Domain, 4 years"
+cadence = "prepaid"
+term_months = 48
+paying_account = "Sample card x1234"
+match = ["Example Domains"]
+accounts = ["Expenses:Services"]
+
+[[service]]
+name = "Mail Host"
+category = "platform"
+plan = "Mailbox"
+cadence = "yearly"
+paying_account = "Sample card x1234"
+match = ["Mail Host"]
+notes = "No renewal in the ledger."
+
+[[service]]
+name = "Cloud Edge"
+category = "platform"
+plan = "Free"
+cadence = "free"
+
+[[service]]
+name = "Retired Hosting"
+category = "platform"
+plan = "Droplet"
+cadence = "monthly"
+status = "inactive"
+ended = 2023-06-01
+match = ["Retired Hosting"]
+
+[[service]]
+name = "Fruit Store subscriptions"
+category = "not itemized"
+plan = "Unallocated"
+status = "unknown"
+match = ["Fruit Store"]
+notes = "Charges are not itemized by service."

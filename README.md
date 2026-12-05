@@ -12,6 +12,7 @@ The screenshot above is from the invented journal in `tests/fixtures/`. It is no
 
 - **Text reports** for cash flow (cost and market), savings rate, drawdown, net worth, year-to-date income and expenses, the balance sheet, contributions, investment performance, spending, recurring charges, loans, tax-year totals, and a reconciliation check
 - **HTML dashboard** with KPI cards for net worth (market and cost), unrealized gain, savings rate, living expenses, and open reconciliation items. Each card opens a detail page
+- **Dev tooling and platform costs**: line items per service with plan, monthly equivalent, paying account, last charge and status, with free services included and totals per category. Opens from a dashboard card
 - **Charts** for net worth over time, cash flow and savings rate, trailing 12-month spending, allocation, contributions versus limits, and loan payoff
 - **Reconciliation / open items**: uncleared and pending postings, adjustment and uncategorized balances, leftover payables and receivables, and stale or missing prices
 - **Loan payoff** from configured liabilities: remaining balance, interest paid, the payment that finishes on the maturity date, actual history, and a projected schedule
@@ -78,6 +79,7 @@ Copy `config.example.toml` to `config.toml`. Paths are resolved relative to the 
 | `journal` | Main ledger journal, passed as `--file` |
 | `price_db` | Price database, passed as `--price-db`. It is not read from `include` in the journal, so it has to be set here |
 | `output_dir` | Where reports are written. Defaults to `output/`, which is gitignored |
+| `dev_tools_inventory` | Optional. A private TOML inventory for the dev tooling and platform report (see below). Keep the file outside this repository |
 | `publish_repo` | Optional. A separate git checkout (for example a private one) that contains `output_dir`. After each build the tool commits everything in it as `Reports: <month>` and pushes. `--no-publish` skips it |
 | `withdrawal_rate` | Annual safe-withdrawal fraction used by the drawdown report (`0.0385` is 3.85%) |
 | `stale_price_days` | A price older than this many days before the report date is flagged (default `45`) |
@@ -87,6 +89,32 @@ Copy `config.example.toml` to `config.toml`. Paths are resolved relative to the 
 **`[[loans]]`** — one table per liability to amortize. Fields: `name`, `liability_account`, `interest_account`, `annual_rate` (a fraction; `0.0654` is 6.54%), and `maturity` (`YYYY-MM-DD`).
 
 **`[reconciliation]`** — optional. `payable_accounts` and `receivable_accounts` are whole account-name segments, matched case-insensitively. Defaults are `Payable`, `Payables`, `Accounts Payable` and `Receivable`, `Receivables`, `Accounts Receivable`. `"Accounts Payable"` matches; `"Payroll"` does not.
+
+## Dev tooling and platform costs
+
+`reports run` also writes `dev-tools.txt` and `dev-tools.html` (a card on the dashboard opens it) when the journal has postings under `Expenses:Dev Tools` or `Expenses:Platform`, or when a `dev_tools_inventory` is configured.
+
+Actual charges come from those two account trees. The inventory adds what a ledger cannot know: the plan, the billing cadence, a prepaid term, the paying account (last 4 digits only), services that are free and never appear as a charge, and cancellations. It is a TOML file with one `[[service]]` table per service, kept outside this repository:
+
+```toml
+[[service]]
+name = "Acme AI"                  # required
+category = "dev tooling"          # "dev tooling", "platform", or "not itemized"
+plan = "Pro"
+cadence = "monthly"               # monthly, quarterly, yearly, prepaid, free, unknown
+price = 12.00                     # used only until a charge exists
+paying_account = "Card x1234"     # last 4 digits only
+match = ["^Acme AI$"]             # payee patterns, case-insensitive
+accounts = ["Expenses:Services"]  # optional older accounts to also read for this payee
+status = "active"                 # active, cancelled, inactive, unconfirmed, unknown
+started = 2026-01-01              # optional
+ended = 2026-12-01                # optional: cancelled or inactive from this date
+term_months = 48                  # required for prepaid
+paid_through = 2030-03-31         # optional end of a prepaid term
+notes = "Anything worth remembering."
+```
+
+Monthly cost is the last positive charge in the ledger (the inventory `price` when there is none), divided by the cycle: yearly by 12, quarterly by 3, prepaid by `term_months`. A charge more than a cycle and a month overdue is flagged `Missing charge` and its monthly figure is marked `~`. A service with no price is listed as `Unknown price` and left out of the monthly total. Charges in the two account trees that match no service are listed as `Not in inventory`. The totals are the monthly equivalent, the month's actual charges, and the year to date, per category. A fictional example is in `tests/fixtures/dev-tools.toml`.
 
 ## Publishing to a private repo
 
@@ -178,6 +206,7 @@ The package lives in `src/ledger_reports/`. The CLI entry point is `reports` (`l
 | `ledger.py` | Invokes `ledger` and parses postings |
 | `reports.py` | Report calculations |
 | `text.py` | Plain-text report rendering |
+| `devtools.py` | Dev tooling and platform costs and the services inventory |
 | `dashboard.py` | HTML dashboard and charts |
 | `details.py` | KPI detail pages |
 | `catalog.py` | Per-month folders and `index.html` |
