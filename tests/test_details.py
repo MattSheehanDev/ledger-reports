@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from ledger_reports.cli import app
 from ledger_reports.dashboard import render_dashboard
-from ledger_reports.details import PAGES, render_details
+from ledger_reports.details import PAGES, SUBSCRIPTIONS_PAGE, render_details
 from ledger_reports.money import fmt_money
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_every_detail_page_is_self_contained_and_links_back(report, journal):
     pages = render_details(report, journal)
-    assert set(pages) == set(PAGES.values())
+    assert set(pages) == set(PAGES.values()) | {SUBSCRIPTIONS_PAGE}
     for name, html in pages.items():
         assert html.startswith("<!DOCTYPE html>"), name
         assert "href=\"dashboard.html\"" in html, name
@@ -30,9 +30,9 @@ def test_every_detail_page_is_self_contained_and_links_back(report, journal):
 def test_kpi_cards_link_to_detail_pages(report):
     html = render_dashboard(report)
     hrefs = re.findall(r"<a class='kpi' href='([^']+)'", html)
-    assert len(hrefs) == 6
+    assert len(hrefs) == 7
     for href in hrefs:
-        assert href.split("#")[0] in PAGES.values()
+        assert href.split("#")[0] in set(PAGES.values()) | {SUBSCRIPTIONS_PAGE}
 
 
 def test_detail_pages_show_the_headline_numbers(report, journal):

@@ -24,6 +24,8 @@ def test_real_data_and_generated_reports_are_ignored():
     assert _ignored("private/household.ledger")
     assert _ignored("notes/report.html")
     assert _ignored("dev-tools.toml")
+    assert _ignored("subscriptions.toml")
+    assert not _ignored("tests/fixtures/subscriptions.toml")
     assert not _ignored("tests/fixtures/dev-tools.toml")
     assert not _ignored("tests/fixtures/dev-tools.ledger")
     assert _ignored("export.csv")

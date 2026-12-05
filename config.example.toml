@@ -19,6 +19,11 @@ output_dir = "output"
 # report still lists whatever is charged to Expenses:Dev Tools and Expenses:Platform.
 # dev_tools_inventory = "~/path/to/private/dev-tools.toml"
 
+# Optional. A private TOML file with payee aliases, an ignore list and notes for
+# the subscription changes report. Keep it outside this repository. See
+# "Subscription changes" in the README. Without it the report still runs.
+# subscriptions_config = "~/path/to/private/subscriptions.toml"
+
 # Annual safe-withdrawal fraction. 3.85% is 0.0385.
 withdrawal_rate = 0.0385
 

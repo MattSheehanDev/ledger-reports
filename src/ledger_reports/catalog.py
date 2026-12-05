@@ -14,6 +14,8 @@ from pathlib import Path
 from ledger_reports.dates import Period
 from ledger_reports.pages import CSS
 
+SUBSCRIPTIONS_FILE = "subscriptions.html"
+
 # From FY<year>/<Month>/dashboard.html up to the output directory.
 INDEX_HREF = "../../index.html"
 
@@ -45,13 +47,21 @@ def discover_period_dashboards(output_dir: Path) -> list[tuple[int, int, Path]]:
     return found
 
 
-def render_index(entries: list[tuple[str, str]]) -> str:
-    """Render the month list. Each entry is ``(label, href)``."""
+def _index_item(entry: tuple) -> str:
+    label, href = entry[0], entry[1]
+    extras = entry[2] if len(entry) > 2 else []
+    links = "".join(
+        f'<a class="extra" href="{escape(extra_href, quote=True)}">{escape(extra_label)}</a>'
+        for extra_label, extra_href in extras
+    )
+    return f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a>{links}</li>'
+
+
+def render_index(entries: list[tuple]) -> str:
+    """Render the month list. Each entry is ``(label, href)`` or ``(label, href, extras)``,
+    where ``extras`` is a list of ``(label, href)`` links shown beside the month."""
     if entries:
-        items = "".join(
-            f'<li><a href="{escape(href, quote=True)}">{escape(label)}</a></li>'
-            for label, href in entries
-        )
+        items = "".join(_index_item(entry) for entry in entries)
         body = f'<ul class="months">{items}</ul>'
     else:
         body = '<p class="note">No monthly dashboards yet.</p>'
@@ -83,10 +93,13 @@ def render_index(entries: list[tuple[str, str]]) -> str:
 
 def write_index(output_dir: Path) -> Path:
     output_dir.mkdir(parents=True, exist_ok=True)
-    entries: list[tuple[str, str]] = []
+    entries: list[tuple] = []
     for year, month, folder in discover_period_dashboards(output_dir):
         href = (folder / "dashboard.html").resolve().relative_to(output_dir.resolve()).as_posix()
-        entries.append((f"{calendar.month_name[month]} {year}", href))
+        extras = []
+        if (folder / SUBSCRIPTIONS_FILE).is_file():
+            extras.append(("Subscriptions", (folder / SUBSCRIPTIONS_FILE).resolve().relative_to(output_dir.resolve()).as_posix()))
+        entries.append((f"{calendar.month_name[month]} {year}", href, extras))
     destination = output_dir / "index.html"
     destination.write_text(render_index(entries), encoding="utf-8")
     return destination

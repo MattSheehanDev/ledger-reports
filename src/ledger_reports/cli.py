@@ -1,4 +1,4 @@
-"""Command line: ``reports run 2026/11`` and ``reports dashboard``."""
+"""Command line: ``reports run 2026/11``, ``reports dashboard`` and ``reports subscriptions``."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from ledger_reports import __version__
 from ledger_reports.catalog import period_folder, write_index
 from ledger_reports.config import ConfigError, find_config, load_config
 from ledger_reports.dashboard import render_dashboard
-from ledger_reports.details import render_details
+from ledger_reports.details import render_details, render_subscription_pages
 from ledger_reports.dates import MonthError, parse_month
 from ledger_reports.ledger import LedgerError, load_journal
 from ledger_reports.publish import PublishError, publish
 from ledger_reports.reports import build_report
-from ledger_reports.text import render_reports
+from ledger_reports.text import render_reports, render_subscription_text
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Reports for a ledger-cli 3.x journal.")
 
@@ -122,6 +122,34 @@ def dashboard(
     typer.echo(f"Wrote {html} for {report.period.label}")
     index = write_index(loaded.output_dir)
     typer.echo(f"Wrote {index}")
+    _publish(loaded, report, publish_site)
+
+
+@app.command()
+def subscriptions(
+    month: str | None = typer.Argument(None, help="Report month, as YYYY/mm. Defaults to the latest posting."),
+    config: Path | None = typer.Option(None, "--config", "-c", help="TOML config. Defaults to ./config.toml."),
+    stdout: bool = typer.Option(False, "--stdout", help="Also print the text report."),
+    publish_site: bool = typer.Option(True, "--publish/--no-publish", help="Commit and push publish_repo when it is configured."),
+) -> None:
+    """Write only the subscription changes report (text and HTML page) for one month."""
+    loaded, report, _journal = _prepare(config, month)
+    if report.subscription_changes is None:
+        typer.secho("The journal has no postings to build a subscriptions report from.", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+    folder = _period_dir(loaded, report)
+    texts = render_subscription_text(report)
+    for name, body in texts.items():
+        (folder / name).write_text(body, encoding="utf-8")
+    for name, page in render_subscription_pages(report).items():
+        (folder / name).write_text(page, encoding="utf-8")
+        typer.echo(f"Wrote {folder / name}")
+    index = write_index(loaded.output_dir)
+    typer.echo(f"Wrote {index}")
+    if stdout:
+        for name, body in texts.items():
+            typer.echo(f"\n# {name}\n")
+            typer.echo(body, nl=False)
     _publish(loaded, report, publish_site)
 
 

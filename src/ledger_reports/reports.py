@@ -22,6 +22,7 @@ from ledger_reports.dates import Period, month_ends_through, period_for, trailin
 from ledger_reports.devtools import DevToolsReport, build_dev_tools
 from ledger_reports.ledger import Journal, Posting, book_dollars, market_dollars
 from ledger_reports.money import money
+from ledger_reports.subscriptions import SubscriptionsReport, build_subscriptions
 
 REWARD_ACCOUNTS = (
     "Assets:Bank:Discover:Cashback",
@@ -315,6 +316,7 @@ class Report:
     tax: TaxSummary
     warnings: list[str] = field(default_factory=list)
     dev_tools: DevToolsReport | None = None
+    subscription_changes: SubscriptionsReport | None = None
 
 
 def is_revenue(account: str) -> bool:
@@ -383,6 +385,7 @@ def build_report(journal: Journal, config: Config, year: int, month: int) -> Rep
         tax=_tax_summary(journal, year_begin, period.end),
         warnings=warnings,
         dev_tools=build_dev_tools(journal, config.dev_tools_services, period),
+        subscription_changes=build_subscriptions(journal.postings, config.subscriptions, period),
     )
 
 

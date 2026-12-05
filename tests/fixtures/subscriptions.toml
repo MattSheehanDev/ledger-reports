@@ -1,0 +1,35 @@
+# FICTIONAL FIXTURE
+# An invented subscriptions config for the subscription-changes tests.
+# Not real payees, accounts or amounts.
+
+hint_segments = ["Streaming", "Software"]
+ignore_segments = ["Groceries", "Gas"]
+ignore_payees = ["^Sample Landlord$"]
+
+[[alias]]
+match = "^Acme Stream( Inc)?$"
+name = "Acme Stream"
+
+[[note]]
+payee = "Acme Stream"
+date = 2026-12-03
+text = "Plan checked, unchanged."
+
+[[note]]
+payee = "Pixel Cloud"
+status = "cancelled"
+ends = 2026-12-31
+text = "Cancelled by phone."
+
+[[note]]
+payee = "Quick Radio"
+status = "paused"
+resumes = 2027-03-01
+
+[[manual]]
+name = "Orbit Audio"
+account = "Expenses:Subscriptions:Streaming"
+cadence = "monthly"
+amount = 9.99
+next = 2026-12-15
+note = "Not billed through the journal yet."

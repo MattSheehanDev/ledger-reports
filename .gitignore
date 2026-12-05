@@ -22,6 +22,9 @@ config.toml
 # A real services inventory (the fictional one lives under tests/fixtures/).
 /dev-tools.toml
 
+# Real subscription aliases, ignore lists and notes (the fictional one lives under tests/fixtures/).
+/subscriptions.toml
+
 # Private journal checkout (MattSheehanDev/ledger-data). Never commit this.
 ledger-data/
 

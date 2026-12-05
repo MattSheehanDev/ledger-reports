@@ -115,7 +115,9 @@ td.neg, .neg { color: var(--clay); }
 .links { font-family: "Segoe UI", sans-serif; font-size: 14px; }
 footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
 .months { list-style: none; padding: 0; margin: 24px 0 0; }
-.months li { margin: 0; border-bottom: 1px solid var(--line); }
+.months li { display: flex; align-items: stretch; margin: 0; border-bottom: 1px solid var(--line); background: var(--card); }
+.months li a:first-child { flex: 1; }
+.months a.extra { flex: none; padding: 14px 16px; font-size: 14px; color: var(--navy); border-left: 1px solid var(--line); }
 .months a {
   display: block;
   padding: 14px 16px;

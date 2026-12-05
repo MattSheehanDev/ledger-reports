@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ledger_reports.devtools import InventoryError, Service, load_inventory
 from ledger_reports.money import D
+from ledger_reports.subscriptions import SubscriptionSettings, SubscriptionsError, load_settings
 
 
 class ConfigError(ValueError):
@@ -52,6 +53,8 @@ class Config:
     publish_repo: Path | None = None
     dev_tools_inventory: Path | None = None
     dev_tools_services: tuple[Service, ...] = ()
+    subscriptions_config: Path | None = None
+    subscriptions: SubscriptionSettings = field(default_factory=SubscriptionSettings)
     limits: dict[int, Limits] = field(default_factory=dict)
     loans: list[LoanSpec] = field(default_factory=list)
     payable_accounts: tuple[str, ...] = DEFAULT_PAYABLE_ACCOUNTS
@@ -129,6 +132,17 @@ def load_config(path: Path) -> Config:
         except InventoryError as exc:
             raise ConfigError(str(exc)) from exc
 
+    subscriptions_config: Path | None = None
+    subscription_settings = SubscriptionSettings()
+    if "subscriptions_config" in data:
+        subscriptions_config = resolve("subscriptions_config")
+        if not subscriptions_config.is_file():
+            raise ConfigError(f"Subscriptions config not found: {subscriptions_config}")
+        try:
+            subscription_settings = load_settings(subscriptions_config)
+        except SubscriptionsError as exc:
+            raise ConfigError(str(exc)) from exc
+
     limits: dict[int, Limits] = {}
     for year_text, row in (data.get("limits") or {}).items():
         year = int(year_text)
@@ -178,6 +192,8 @@ def load_config(path: Path) -> Config:
         publish_repo=publish_repo,
         dev_tools_inventory=dev_tools_inventory,
         dev_tools_services=dev_tools_services,
+        subscriptions_config=subscriptions_config,
+        subscriptions=subscription_settings,
         limits=limits,
         loans=loans,
         payable_accounts=payable_accounts,

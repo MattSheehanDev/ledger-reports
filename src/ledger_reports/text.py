@@ -7,6 +7,9 @@ from decimal import Decimal
 from ledger_reports.devtools import CATEGORIES, NOT_ITEMIZED, last_charge_text, monthly_text
 from ledger_reports.money import fmt_money, fmt_pct, fmt_shares
 from ledger_reports.reports import AccountAmount, Flow, Report
+from ledger_reports.subscriptions import KINDS, SubEvent, SubscriptionRow
+
+SUBSCRIPTION_TEXT_FILE = "subscription-changes.txt"
 
 
 def render_reports(report: Report) -> dict[str, str]:
@@ -48,7 +51,15 @@ def render_reports(report: Report) -> dict[str, str]:
     }
     if report.dev_tools is not None:
         files["dev-tools.txt"] = _dev_tools_text(report)
+    files.update(render_subscription_text(report))
     return files
+
+
+def render_subscription_text(report: Report) -> dict[str, str]:
+    """The subscription changes report on its own, as ``{file name: text}``."""
+    if report.subscription_changes is None:
+        return {}
+    return {SUBSCRIPTION_TEXT_FILE: _subscription_changes_text(report)}
 
 
 def _header(title: str, period: str, note: str = "") -> str:
@@ -445,4 +456,69 @@ def _dev_tools_text(report: Report) -> str:
                 f"{fmt_money(row.month_actual):>10}{fmt_money(row.ytd_actual):>11}  "
                 f"{row.paying_account[:23]:<24}{last_charge_text(row):<22}{row.status}"
             )
+    return "\n".join(lines) + "\n"
+
+
+def _event_line(event: SubEvent) -> str:
+    return f"  {event.date.isoformat()}  {event.kind:<13}{event.payee[:34]:<35}{event.detail}"
+
+
+def _row_line(row: SubscriptionRow) -> str:
+    last = fmt_money(row.last_amount) if row.last_amount is not None else "-"
+    last_date = row.last_date.isoformat() if row.last_date else "-"
+    following = row.next_date.isoformat() if row.next_date else "-"
+    if row.next_amount is not None:
+        following += f" ({fmt_money(row.next_amount)})"
+    monthly = fmt_money(row.monthly) if row.monthly else "-"
+    return (
+        f"{row.payee[:33]:<34}{row.cadence:<10}{last:>10}  {last_date:<12}{following:<24}{monthly:>10}  {row.status}"
+        + (f" - {row.note}" if row.note else "")
+    )
+
+
+def _subscription_changes_text(report: Report) -> str:
+    data = report.subscription_changes
+    assert data is not None
+    note = (
+        "Recurring charges found in the journal. NEW, PRICE CHANGE, STOPPED and DUPLICATE are flagged for the month; "
+        "the log below repeats earlier months."
+    )
+    lines = [_header("Subscription changes", data.period_label, note)]
+    counts = ", ".join(f"{data.count(kind)} {kind}" for kind in KINDS if kind != "NOTE")
+    lines.append(f"Monthly equivalent: {fmt_money(data.monthly_total)} across {len([r for r in data.active])} subscriptions.")
+    lines.append(f"This month: {counts}.")
+    lines.append("")
+    lines.append(f"Changes in {data.period_label}")
+    if data.this_month:
+        lines.extend(_event_line(e) for e in data.this_month)
+    else:
+        lines.append("  None flagged.")
+    if data.since:
+        lines.append("")
+        lines.append(f"Since month end (books run through {data.data_through.isoformat() if data.data_through else 'n/a'})")
+        lines.extend(_event_line(e) for e in data.since)
+    header = f"{'Payee':<34}{'Cadence':<10}{'Last':>10}  {'Last date':<12}{'Next expected':<24}{'Monthly':>10}  Status"
+    lines.append("")
+    lines.append("Current subscriptions")
+    lines.append(header)
+    lines.append("-" * 118)
+    lines.extend(_row_line(r) for r in data.active)
+    lines.append("-" * 118)
+    lines.append(f"{'Total':<34}{'':<10}{'':>10}  {'':<12}{'':<24}{fmt_money(data.monthly_total):>10}")
+    if data.unconfirmed:
+        lines.append("")
+        lines.append(f"Unconfirmed, two charges so far ({fmt_money(data.unconfirmed_monthly)} a month, not in the total)")
+        lines.append(header)
+        lines.extend(_row_line(r) for r in data.unconfirmed)
+    if data.inactive:
+        lines.append("")
+        lines.append("Stopped, cancelled or paused")
+        lines.append(header)
+        lines.extend(_row_line(r) for r in data.inactive)
+    if data.log:
+        lines.append("")
+        lines.append("Changes log")
+        for (year, month), events in data.log:
+            lines.append(f"{year}-{month:02d}")
+            lines.extend(_event_line(e) for e in events)
     return "\n".join(lines) + "\n"

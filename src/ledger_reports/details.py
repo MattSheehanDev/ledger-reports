@@ -10,6 +10,7 @@ from ledger_reports.devtools import CATEGORIES, NOT_ITEMIZED, last_charge_text, 
 from ledger_reports.ledger import Journal, book_dollars
 from ledger_reports.money import fmt_money, fmt_pct, fmt_shares
 from ledger_reports.pages import detail_page, section, table
+from ledger_reports.subscriptions import KINDS, SubEvent, SubscriptionRow
 from ledger_reports.reports import (
     AccountAmount,
     Report,
@@ -29,6 +30,9 @@ PAGES = {
 
 # Written only when the journal has dev tooling or platform costs.
 DEV_TOOLS_PAGE = "dev-tools.html"
+
+# Written whenever the journal has postings. Also built alone by ``reports subscriptions``.
+SUBSCRIPTIONS_PAGE = "subscriptions.html"
 
 
 def issue_count(report: Report) -> int:
@@ -55,7 +59,15 @@ def render_details(report: Report, journal: Journal) -> dict[str, str]:
     }
     if report.dev_tools is not None:
         pages[DEV_TOOLS_PAGE] = _dev_tools(report)
+    pages.update(render_subscription_pages(report))
     return pages
+
+
+def render_subscription_pages(report: Report) -> dict[str, str]:
+    """The Subscriptions page on its own, as ``{file name: html}``."""
+    if report.subscription_changes is None:
+        return {}
+    return {SUBSCRIPTIONS_PAGE: _subscriptions(report)}
 
 
 def _tree_rows(rows: list[AccountAmount]) -> list[tuple[str, str]]:
@@ -354,5 +366,109 @@ def _dev_tools(report: Report) -> str:
         report.period.label,
         f"Monthly equivalent {fmt_money(it.monthly)}, charged {fmt_money(it.month_actual)} in "
         f"{report.period.folder}, {fmt_money(it.ytd_actual)} so far this year. Free services are listed too.",
+        body,
+    )
+
+
+def _event_rows(events: list[SubEvent], with_month: bool = False) -> list[list[str]]:
+    rows = []
+    for event in events:
+        row = [event.kind, event.date.isoformat(), event.payee, event.detail]
+        rows.append(row)
+    return rows
+
+
+def _event_classes(events: list[SubEvent]) -> list[str]:
+    return ["" for _ in events]
+
+
+def _subscription_rows(rows: list[SubscriptionRow]) -> list[list]:
+    cells = []
+    for row in rows:
+        following = row.next_date.isoformat() if row.next_date else "-"
+        if row.next_amount is not None:
+            following += f" ({fmt_money(row.next_amount)})"
+        cells.append(
+            [
+                row.payee,
+                row.account or "-",
+                row.cadence,
+                (fmt_money(row.last_amount) if row.last_amount is not None else "-",
+                 str(row.last_amount if row.last_amount is not None else 0)),
+                row.last_date.isoformat() if row.last_date else "-",
+                following,
+                (fmt_money(row.monthly) if row.monthly else "-", str(row.monthly)),
+                row.status,
+                row.note,
+            ]
+        )
+    return cells
+
+
+_SUBSCRIPTION_HEADERS = ["Payee", "Account", "Cadence", "Last charge", "Last date", "Next expected", "Monthly", "Status", "Notes"]
+_SUBSCRIPTION_ALIGNS = "lllrllrll"
+
+
+def _subscriptions(report: Report) -> str:
+    data = report.subscription_changes
+    assert data is not None
+    counts = ", ".join(f"{data.count(kind)} {kind.lower()}" for kind in KINDS if kind != "NOTE")
+    body = section(
+        f"Changes in {data.period_label}",
+        table(["Kind", "Date", "Payee", "What changed"], _event_rows(data.this_month), "llll", empty="Nothing flagged this month."),
+        "NEW is a first-seen recurring charge, PRICE CHANGE a move beyond the dollar and percent thresholds, "
+        "STOPPED a charge that is overdue past its grace period, DUPLICATE the same amount twice within days.",
+        anchor="changes",
+    )
+    if data.since:
+        through = data.data_through.isoformat() if data.data_through else "n/a"
+        body += section(
+            "Since month end",
+            table(["Kind", "Date", "Payee", "What changed"], _event_rows(data.since), "llll"),
+            f"Charges after {data.end.isoformat()}; the books run through {through}.",
+            anchor="since",
+        )
+    total = ["Total", "", "", "", "", "", (fmt_money(data.monthly_total), str(data.monthly_total)), "", ""]
+    active = _subscription_rows(data.active)
+    body += section(
+        "Current subscriptions",
+        table(
+            _SUBSCRIPTION_HEADERS,
+            active + [total],
+            _SUBSCRIPTION_ALIGNS,
+            row_classes=[""] * len(active) + ["total"],
+        ),
+        "Monthly is the monthly equivalent: yearly charges divided by 12, quarterly by 3. Free and "
+        "unchanged rows count; unconfirmed, stopped, cancelled and paused rows do not.",
+        anchor="current",
+    )
+    if data.unconfirmed:
+        body += section(
+            "Unconfirmed",
+            table(_SUBSCRIPTION_HEADERS, _subscription_rows(data.unconfirmed), _SUBSCRIPTION_ALIGNS),
+            f"Two charges so far ({fmt_money(data.unconfirmed_monthly)} a month if they repeat). Not in the total.",
+            anchor="unconfirmed",
+        )
+    if data.inactive:
+        body += section(
+            "Stopped, cancelled or paused",
+            table(_SUBSCRIPTION_HEADERS, _subscription_rows(data.inactive), _SUBSCRIPTION_ALIGNS),
+            anchor="inactive",
+        )
+    if data.log:
+        log_rows = []
+        for (year, month), events in data.log:
+            for event in events:
+                log_rows.append([f"{year}-{month:02d}", event.kind, event.date.isoformat(), event.payee, event.detail])
+        body += section(
+            "Changes log",
+            table(["Month", "Kind", "Date", "Payee", "What changed"], log_rows, "lllll"),
+            "Earlier months, recomputed from the journal on every run.",
+            anchor="log",
+        )
+    return detail_page(
+        "Subscriptions",
+        data.period_label,
+        f"{fmt_money(data.monthly_total)} a month across {len(data.active)} subscriptions. This month: {counts}.",
         body,
     )
