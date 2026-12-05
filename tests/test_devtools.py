@@ -66,11 +66,11 @@ def test_the_main_fixture_has_no_dev_tools_report(report):
 def test_totals_for_the_month(november):
     data = november.dev_tools
     dev, platform, loose = data.totals
-    assert (dev.monthly, dev.month_actual, dev.ytd_actual) == (Decimal("32.00"), Decimal("34.00"), Decimal("229.00"))
+    assert (dev.monthly, dev.month_actual, dev.ytd_actual) == (Decimal("162.00"), Decimal("34.00"), Decimal("229.00"))
     assert (platform.monthly, platform.month_actual, platform.ytd_actual) == (
         Decimal("8.50"), Decimal("5.00"), Decimal("55.00"))
     assert (loose.month_actual, loose.ytd_actual) == (Decimal(0), Decimal(0))
-    assert data.itemized.monthly == Decimal("40.50")
+    assert data.itemized.monthly == Decimal("170.50")
     assert data.itemized.month_actual == Decimal("39.00")
     assert data.itemized.ytd_actual == Decimal("284.00")
     # The unrelated StreamCo charge is not a dev or platform cost.
@@ -113,7 +113,7 @@ def test_missing_unknown_free_and_inactive_services_are_all_listed(november):
     retired = _line(november, "Retired Hosting")
     assert retired.monthly == 0 and retired.status.startswith("Inactive")
     assert _line(november, "Fruit Store subscriptions").category == "Not itemized"
-    assert len(november.dev_tools.lines) == 12
+    assert len(november.dev_tools.lines) == 13
 
 
 def test_a_charge_missing_from_the_inventory_is_flagged(november):
@@ -130,7 +130,7 @@ def test_a_cancelled_service_stops_costing_money_after_it_ends(november, decembe
     assert bot.monthly == 0
     assert bot.status == "Cancelled (ended 2026-12-01)"
     assert bot.ytd_actual == Decimal("30.00")
-    assert december.dev_tools.itemized.monthly == Decimal("25.50")
+    assert december.dev_tools.itemized.monthly == Decimal("155.50")
     assert december.dev_tools.itemized.month_actual == 0
 
 
@@ -149,7 +149,7 @@ def test_text_report_lists_every_service_and_the_totals(november):
     assert text.startswith("Dev tooling and platform costs\nNovember 2026")
     for line in november.dev_tools.lines:
         assert line.name[:25] in text
-    assert "Total itemized" in text and "$40.50" in text and "$284.00" in text
+    assert "Total itemized" in text and "$170.50" in text and "$284.00" in text
     assert "~$2.50" in text and "unknown" in text
     assert "Dev tooling\n" in text and "Platform\n" in text
 
@@ -191,6 +191,15 @@ def _inventory(tmp_path: Path, body: str) -> Path:
     path = tmp_path / "inventory.toml"
     path.write_text(body, encoding="utf-8")
     return path
+
+
+def test_a_known_price_with_no_journal_charge_is_called_out(november, december):
+    for report in (november, december):
+        studio = _line(report, "Studio Super")
+        assert studio.monthly == Decimal("130.00")
+        assert studio.month_actual == 0 and studio.last_date is None
+        assert studio.status == "Known price, no charge in the books"
+        assert not studio.estimated
 
 
 def test_inventory_rejects_bad_entries(tmp_path: Path):

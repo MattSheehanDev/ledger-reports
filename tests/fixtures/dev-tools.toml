@@ -97,3 +97,12 @@ plan = "Unallocated"
 status = "unknown"
 match = ["Fruit Store"]
 notes = "Charges are not itemized by service."
+
+[[service]]
+name = "Studio Super"
+category = "dev tooling"
+plan = "Super"
+cadence = "monthly"
+price = 130.00
+paying_account = "Fruit Store / Sample card x1234"
+notes = "Price from the owner. Billed through the app store, no charge in the fixture journal."

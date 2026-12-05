@@ -115,7 +115,7 @@ paid_through = 2030-03-31         # optional end of a prepaid term
 notes = "Anything worth remembering."
 ```
 
-Monthly cost is the last positive charge in the ledger (the inventory `price` when there is none), divided by the cycle: yearly by 12, quarterly by 3, prepaid by `term_months`. A charge more than a cycle and a month overdue is flagged `Missing charge` and its monthly figure is marked `~`. A service with no price is listed as `Unknown price` and left out of the monthly total. Charges in the two account trees that match no service are listed as `Not in inventory`. The totals are the monthly equivalent, the month's actual charges, and the year to date, per category. A fictional example is in `tests/fixtures/dev-tools.toml`.
+Monthly cost is the last positive charge in the ledger (the inventory `price` when there is none), divided by the cycle: yearly by 12, quarterly by 3, prepaid by `term_months`. A charge more than a cycle and a month overdue is flagged `Missing charge` and its monthly figure is marked `~`. A service with an inventory price but no charge in the journal is listed at that price and flagged `Known price, no charge in the books`. A service with no price is listed as `Unknown price` and left out of the monthly total. Charges in the two account trees that match no service are listed as `Not in inventory`. The totals are the monthly equivalent, the month's actual charges, and the year to date, per category. A fictional example is in `tests/fixtures/dev-tools.toml`.
 
 ## Publishing to a private repo
 

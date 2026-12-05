@@ -409,8 +409,12 @@ def _cost_and_status(service: Service, last: _Charge | None, period: Period) -> 
         return monthly, monthly is not None, "Missing charge" + ending
 
     stale = last is None or (period.now - last.when).days > _STALE_DAYS[service.cadence]
+    if stale and last is None:
+        if monthly is not None:
+            return monthly, False, "Known price, no charge in the books" + ending
+        return monthly, False, "Unknown price" + ending
     if stale:
-        return monthly, monthly is not None and last is not None, "Missing charge" + ending
+        return monthly, monthly is not None, "Missing charge" + ending
     if service.status == "unconfirmed":
         return monthly, False, "Unconfirmed" + ending
     return monthly, False, "Active" + ending
