@@ -105,6 +105,7 @@ cadence = "monthly"               # monthly, quarterly, yearly, prepaid, free, u
 price = 12.00                     # used only until a charge exists
 paying_account = "Card x1234"     # last 4 digits only
 match = ["^Acme AI$"]             # payee patterns, case-insensitive
+memo = ["pro plan"]               # optional: also require the posting note to match
 accounts = ["Expenses:Services"]  # optional older accounts to also read for this payee
 status = "active"                 # active, cancelled, inactive, unconfirmed, unknown
 started = 2026-01-01              # optional

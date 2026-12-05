@@ -434,15 +434,15 @@ def _dev_tools_text(report: Report) -> str:
             continue
         lines.append("")
         lines.append(category)
-        lines.append("-" * 138)
+        lines.append("-" * 160)
         lines.append(
-            f"{'Service':<26}{'Plan':<22}{'Monthly':>10}{'Month':>10}{'YTD':>11}  "
-            f"{'Paid by':<20}{'Last charge':<22}Status"
+            f"{'Service':<34}{'Plan':<33}{'Monthly':>10}{'Month':>10}{'YTD':>11}  "
+            f"{'Paid by':<24}{'Last charge':<22}Status"
         )
         for row in rows:
             lines.append(
-                f"{row.name[:25]:<26}{row.plan[:21]:<22}{monthly_text(row):>10}"
+                f"{row.name[:33]:<34}{row.plan[:32]:<33}{monthly_text(row):>10}"
                 f"{fmt_money(row.month_actual):>10}{fmt_money(row.ytd_actual):>11}  "
-                f"{row.paying_account[:19]:<20}{last_charge_text(row):<22}{row.status}"
+                f"{row.paying_account[:23]:<24}{last_charge_text(row):<22}{row.status}"
             )
     return "\n".join(lines) + "\n"

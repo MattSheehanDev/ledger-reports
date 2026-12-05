@@ -61,7 +61,8 @@ plan = "Domain, 4 years"
 cadence = "prepaid"
 term_months = 48
 paying_account = "Sample card x1234"
-match = ["Example Domains"]
+match = ["^Registrar$"]
+memo = ["domain"]
 accounts = ["Expenses:Services"]
 
 [[service]]
@@ -70,7 +71,8 @@ category = "platform"
 plan = "Mailbox"
 cadence = "yearly"
 paying_account = "Sample card x1234"
-match = ["Mail Host"]
+match = ["^Registrar$"]
+memo = ["email"]
 notes = "No renewal in the ledger."
 
 [[service]]

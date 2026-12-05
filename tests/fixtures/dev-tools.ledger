@@ -125,12 +125,12 @@ commodity $
     Expenses:Dev Tools:Software  $9.00
     Liabilities:Credit Card:Sample
 
-2025/03/20 * Example Domains
-    Expenses:Services  $48.00
+2025/03/20 * Registrar
+    Expenses:Services  $48.00  ; NOTE: sample.test domain 4 years
     Liabilities:Credit Card:Sample
 
-2024/08/31 * Mail Host
-    Expenses:Platform:Email  $30.00
+2024/08/31 * Registrar
+    Expenses:Platform:Email  $30.00  ; NOTE: sample.test email 1 year
     Liabilities:Credit Card:Sample
 
 2023/05/01 * Retired Hosting

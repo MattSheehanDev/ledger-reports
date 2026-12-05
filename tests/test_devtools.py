@@ -96,6 +96,10 @@ def test_yearly_and_prepaid_charges_are_spread_over_their_term(november):
     assert domains.monthly == Decimal("1.00")
     assert domains.status == "Prepaid through 2029-03-20"
     assert domains.last_date == date(2025, 3, 20)
+    assert domains.last_amount == Decimal("48.00")
+    # The mailbox shares the registrar payee and is told apart by its posting note.
+    assert _line(november, "Mail Host").last_amount == Decimal("30.00")
+    assert _line(november, "Cloud Edge").paying_account == "n/a"
 
 
 def test_missing_unknown_free_and_inactive_services_are_all_listed(november):

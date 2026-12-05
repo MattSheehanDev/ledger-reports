@@ -11,6 +11,8 @@ whether a service is cancelled. The inventory is a TOML file with one
 from __future__ import annotations
 
 import calendar
+import csv
+import io
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -19,7 +21,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ledger_reports.ledger import Journal, Posting, book_dollars
+from ledger_reports.ledger import Journal, Posting, book_dollars, run_ledger
 from ledger_reports.money import D, fmt_money
 
 if TYPE_CHECKING:
@@ -63,6 +65,7 @@ class Service:
     status: str = "active"
     paying_account: str = ""
     match: tuple[re.Pattern[str], ...] = ()
+    memo: tuple[re.Pattern[str], ...] = ()
     accounts: tuple[str, ...] = ()
     started: date | None = None
     ended: date | None = None
@@ -156,13 +159,8 @@ def _parse_service(path: Path, index: int, row: dict) -> Service:
     paying = str(row.get("paying_account", "")).strip()
     if _LONG_DIGITS.search(paying):
         raise InventoryError(f"{where}: paying_account may carry the last 4 digits only.")
-    patterns = row.get("match") or []
-    if isinstance(patterns, str):
-        patterns = [patterns]
-    try:
-        compiled = tuple(re.compile(str(p), re.IGNORECASE) for p in patterns)
-    except re.error as exc:
-        raise InventoryError(f"{where}: bad match pattern: {exc}") from exc
+    compiled = _patterns(where, row, "match")
+    memo = _patterns(where, row, "memo")
     accounts = row.get("accounts") or []
     if isinstance(accounts, str):
         accounts = [accounts]
@@ -176,12 +174,23 @@ def _parse_service(path: Path, index: int, row: dict) -> Service:
         status=status,
         paying_account=paying,
         match=compiled,
+        memo=memo,
         accounts=tuple(str(a).strip() for a in accounts),
         started=_when(where, row, "started"),
         ended=_when(where, row, "ended"),
         paid_through=_when(where, row, "paid_through"),
         notes=str(row.get("notes", "")).strip(),
     )
+
+
+def _patterns(where: str, row: dict, key: str) -> tuple[re.Pattern[str], ...]:
+    patterns = row.get(key) or []
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    try:
+        return tuple(re.compile(str(p), re.IGNORECASE) for p in patterns)
+    except re.error as exc:
+        raise InventoryError(f"{where}: bad {key} pattern: {exc}") from exc
 
 
 def _when(where: str, row: dict, key: str) -> date | None:
@@ -229,6 +238,7 @@ def build_dev_tools(journal: Journal, services: tuple[Service, ...], period: Per
     year_begin = date(period.year, 1, 1)
     charges: dict[str, list[_Charge]] = {service.name: [] for service in services}
     stray: dict[tuple[str, str], list[_Charge]] = {}
+    notes = _load_notes(journal, services) if any(s.memo for s in services) else {}
     for posting in journal.postings:
         if posting.virtual or posting.date >= period.end:
             continue
@@ -236,7 +246,8 @@ def build_dev_tools(journal: Journal, services: tuple[Service, ...], period: Per
         if amount is None:
             continue
         tree = _tree_category(posting.account)
-        owner = _owner(services, posting)
+        note = notes.get((posting.date, posting.payee, posting.account, posting.quantity), "")
+        owner = _owner(services, posting, note)
         if owner is not None:
             charges[owner.name].append(_Charge(posting.date, amount))
         elif tree is not None:
@@ -266,13 +277,47 @@ def build_dev_tools(journal: Journal, services: tuple[Service, ...], period: Per
     )
 
 
-def _owner(services: tuple[Service, ...], posting: Posting) -> Service | None:
+_NOTE_FORMAT = (
+    r'%(quoted(format_date(date, "%Y-%m-%d")))'
+    r',%(quoted(payee))'
+    r',%(quoted(account))'
+    r',%(quoted(quantity(amount)))'
+    r',%(quoted(note))'
+    r'\n'
+)
+
+
+def _load_notes(journal: Journal, services: tuple[Service, ...]) -> dict[tuple, str]:
+    """Posting notes for the accounts a service can draw from.
+
+    The notes are fetched on their own, and only when the inventory uses
+    ``memo``, because a note can run over several lines. Rows that do not parse
+    are skipped.
+    """
+    roots = [DEV_TOOLS_ROOT, PLATFORM_ROOT, *(a for s in services for a in s.accounts)]
+    args = ["csv", "--csv-format", _NOTE_FORMAT, *sorted({f"^{re.escape(root)}" for root in roots})]
+    raw = run_ledger(journal.journal_path, journal.price_db_path, args)
+    notes: dict[tuple, str] = {}
+    for row in csv.reader(io.StringIO(raw)):
+        if len(row) != 5:
+            continue
+        try:
+            key = (date.fromisoformat(row[0].strip()), row[1].strip(), row[2].strip(), D(row[3]))
+        except (ValueError, ArithmeticError):
+            continue
+        notes[key] = (notes.get(key, "") + " " + row[4].strip()).strip()
+    return notes
+
+
+def _owner(services: tuple[Service, ...], posting: Posting, note: str) -> Service | None:
     in_tree = _tree_category(posting.account) is not None
     for service in services:
-        if not service.match:
+        if not service.match and not service.memo:
             continue
         in_scope = in_tree or any(_in_tree(posting.account, root) for root in service.accounts)
-        if in_scope and any(p.search(posting.payee) for p in service.match):
+        payee_ok = not service.match or any(p.search(posting.payee) for p in service.match)
+        memo_ok = not service.memo or any(p.search(note) for p in service.memo)
+        if in_scope and payee_ok and memo_ok:
             return service
     return None
 
@@ -318,7 +363,7 @@ def _service_line(service: Service, items: list[_Charge], period: Period, year_b
         plan=service.plan,
         cadence=service.cadence,
         status=status,
-        paying_account=service.paying_account or "unknown",
+        paying_account=service.paying_account or ("n/a" if service.cadence == "free" else "unknown"),
         monthly=monthly,
         estimated=estimated,
         month_actual=month,
